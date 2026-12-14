@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ZenithBoard</string>
+    <string name="subtype_en_us">English (United States)</string>
+    <string name="ime_name">ZenithBoard</string>
+
+    <!-- Setup activity -->
+    <string name="setup_title">Set up ZenithBoard</string>
+    <string name="setup_privacy_note">ZenithBoard has no account, no ads and no trackers. What you type is learned on this device only, and never in private or password fields.</string>
+    <string name="setup_step_enable">1. Enable ZenithBoard in the system keyboard settings</string>
+    <string name="setup_step_select">2. Select ZenithBoard as your keyboard</string>
+    <string name="setup_step_voice">3. Allow the microphone for voice typing (optional)</string>
+    <string name="setup_step_done">Done</string>
+    <string name="setup_open_keyboard_settings">Open keyboard settings</string>
+    <string name="setup_choose_keyboard">Choose keyboard</string>
+    <string name="setup_grant_microphone">Allow microphone</string>
+    <string name="setup_open_app_settings">ZenithBoard settings</string>
+    <string name="setup_try_field_label">Try the keyboard here</string>
+    <string name="setup_try_field_hint">Tap here, then type, swipe or use the microphone</string>
+</resources>

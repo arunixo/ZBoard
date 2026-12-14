@@ -21,3 +21,9 @@ captures/
 
 # Crash logs / profiling
 *.hprof
+
+# Kotlin session data and local signing material
+.kotlin/
+keystore.properties
+*.jks
+*.keystore

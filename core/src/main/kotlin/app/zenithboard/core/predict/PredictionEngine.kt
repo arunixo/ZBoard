@@ -1,11 +1,12 @@
 package app.zenithboard.core.predict
 
 /**
- * Ranks candidate words by combining three signals:
+ * Ranks candidate words by combining four signals:
  *
  *  1. prefix completion from the [TrieDictionary] (what the user started typing),
- *  2. next-word association from the [NgramModel] (what usually follows the previous word),
- *  3. spelling correction when the typed fragment has no (or too few) completions.
+ *  2. next-word association from the n-gram table (what usually follows the previous word),
+ *  3. spelling correction when the typed fragment has no (or too few) completions,
+ *  4. an optional neural [LanguageModel] that is blended in between words when one is attached.
  *
  * The engine is pure Kotlin: it knows nothing about Android, InputConnection or views,
  * which keeps it unit-testable and deterministic.
@@ -13,6 +14,7 @@ package app.zenithboard.core.predict
 class PredictionEngine(
     private val dictionary: TrieDictionary,
     private val ngrams: NgramModel,
+    private val neural: NeuralLanguageModel? = null,
 ) {
 
     /**
@@ -24,8 +26,7 @@ class PredictionEngine(
     fun suggest(prefix: String, previousWords: List<String>, limit: Int = 3): List<String> {
         val fragment = prefix.trim()
         if (fragment.isEmpty()) {
-            val last = previousWords.lastOrNull()?.lowercase().orEmpty()
-            return ngrams.predictNext(last, limit)
+            return nextTokenPrediction(previousWords.map { it.lowercase() }, limit).map { it.token }
         }
         val last = previousWords.lastOrNull()?.lowercase().orEmpty()
         val scored = LinkedHashMap<String, Int>()
@@ -54,6 +55,34 @@ class PredictionEngine(
             .map { it.key }
     }
 
+    /**
+     * Next-token prediction for the moment between words.
+     *
+     * Both models are normalised to 0..1 before blending, so a neural backend with a
+     * different output range cannot drown out the n-gram table. With no neural model
+     * attached the result is the plain n-gram ranking.
+     */
+    fun nextTokenPrediction(context: List<String>, limit: Int = 3): List<ScoredToken> {
+        if (limit <= 0) return emptyList()
+        val normalized = context.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        val pool = limit * CANDIDATE_POOL
+        val blended = HashMap<String, Double>()
+
+        for (candidate in ngramModel.topNext(normalized, pool)) {
+            blended[candidate.token] = (blended[candidate.token] ?: 0.0) + (1.0 - NEURAL_WEIGHT) * candidate.score
+        }
+        if (neural?.isAvailable == true) {
+            for (candidate in neural.topNext(normalized, pool)) {
+                blended[candidate.token] = (blended[candidate.token] ?: 0.0) + NEURAL_WEIGHT * candidate.score
+            }
+        }
+
+        return blended.entries
+            .map { ScoredToken(it.key, it.value) }
+            .sortedWith(compareByDescending<ScoredToken> { it.score }.thenBy { it.token })
+            .take(limit)
+    }
+
     /** Feeds a finished word plus its predecessor into the session model. */
     fun observeWord(previous: String, word: String) {
         ngrams.observe(previous, word)
@@ -64,11 +93,16 @@ class PredictionEngine(
     fun resetSession() {
         ngrams.clear()
         dictionary.clearSession()
+        neural?.resetSession()
     }
+
+    private val ngramModel = NgramLanguageModel(ngrams)
 
     companion object {
         private const val NEXT_WORD_BONUS = 10
         private const val CORRECTION_BONUS = 40
         private const val MAX_CORRECTION_DISTANCE = 2
+        private const val CANDIDATE_POOL = 4
+        const val NEURAL_WEIGHT = 0.3
     }
 }

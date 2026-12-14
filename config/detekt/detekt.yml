@@ -1,0 +1,49 @@
+build:
+  maxIssues: 0
+
+complexity:
+  LongMethod:
+    threshold: 90
+  LongParameterList:
+    active: false
+  TooManyFunctions:
+    active: false
+  LargeClass:
+    threshold: 900
+  CyclomaticComplexMethod:
+    threshold: 25
+  ComplexCondition:
+    threshold: 6
+
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+  MatchingDeclarationName:
+    active: false
+
+style:
+  MagicNumber:
+    active: false
+  MaxLineLength:
+    maxLineLength: 140
+  # The controller tests destructure the (editor, source, glide, controller) harness.
+  DestructuringDeclarationWithTooManyEntries:
+    maxDestructuringEntries: 5
+  ReturnCount:
+    max: 6
+  UnusedPrivateMember:
+    ignoreAnnotated: ['Preview']
+  WildcardImport:
+    active: false
+  ThrowsCount:
+    active: false
+  LoopWithTooManyJumpStatements:
+    active: false
+  UnusedParameter:
+    active: false
+
+exceptions:
+  TooGenericExceptionCaught:
+    active: false
+  SwallowedException:
+    active: false

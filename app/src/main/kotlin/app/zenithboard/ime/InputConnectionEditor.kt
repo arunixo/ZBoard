@@ -1,0 +1,128 @@
+package app.zenithboard.ime
+
+import android.view.KeyEvent
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import app.zenithboard.core.gesture.GestureDecoder
+import app.zenithboard.core.predict.TrieDictionary
+import app.zenithboard.core.privacy.AnalyticsGate
+import app.zenithboard.engine.FieldContext
+import app.zenithboard.engine.PredictiveEngine
+import app.zenithboard.engine.Suggestion
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * The live editor: everything goes through the [InputConnection] the framework handed
+ * over when the field gained focus. The connection belongs to the field's process, so
+ * each call is a small IPC; the keyboard reads at most [MAX_PEEK] characters behind the
+ * cursor and only when it must (after an edit, to update shift and suggestions).
+ */
+class InputConnectionEditor(
+    private val connection: InputConnection?,
+    private val info: EditorInfo?,
+) : TextEditor {
+    override fun textBeforeCursor(maxChars: Int): String? = connection?.getTextBeforeCursor(maxChars, 0)?.toString()
+
+    override fun commit(text: String) {
+        if (text.isNotEmpty()) connection?.commitText(text, 1)
+    }
+
+    override fun deleteBeforeCursor(count: Int): Boolean {
+        if (count <= 0) return false
+        return connection?.deleteSurroundingText(count, 0) ?: false
+    }
+
+    override fun deleteWordBeforeCursor(): Boolean {
+        val before = textBeforeCursor() ?: return false
+        val count = wordToDeleteLength(before)
+        return count > 0 && deleteBeforeCursor(count)
+    }
+
+    /**
+     * An empty commit with a cursor offset is the framework's way to move the cursor by
+     * a known number of characters; it works in every editor that implements
+     * [InputConnection.commitText] and needs no access to the field's full text.
+     */
+    override fun moveCursor(steps: Int) {
+        if (steps == 0 || connection == null) return
+        val newCursorPosition = if (steps > 0) steps + 1 else steps
+        connection.commitText("", newCursorPosition)
+    }
+
+    override fun performEditorAction() {
+        val action = info?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)
+        if (action != null && action != EditorInfo.IME_ACTION_UNSPECIFIED && action != EditorInfo.IME_ACTION_NONE) {
+            connection?.performEditorAction(action)
+            return
+        }
+        // No action declared: behave like a hardware Enter key.
+        connection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+        connection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+    }
+}
+
+/** Engine adapter: the controller speaks in words, the engine in its own suggestion types. */
+@Singleton
+class EngineSuggestions
+    @Inject
+    constructor(private val engine: PredictiveEngine) : SuggestionSource {
+        override suspend fun suggestions(
+            typed: String,
+            context: List<String>,
+        ): List<Suggestion> = engine.suggestions(typed, context)
+
+        override fun onWordCommitted(
+            previousWord: String?,
+            word: String,
+            field: FieldContext,
+        ) = engine.onWordCommitted(previousWord, word, field)
+
+        override fun resetSession() = engine.resetSession()
+    }
+
+/** Glide adapter: the trace arrives in keyboard pixels, the decoder wants points and key centres. */
+@Singleton
+class DictionaryGlideDecoder
+    @Inject
+    constructor(private val dictionary: TrieDictionary) : GlideDecoder {
+        override fun decode(
+            points: List<Pair<Float, Float>>,
+            keyCenters: Map<Char, Pair<Float, Float>>,
+        ): List<String> {
+            if (points.size < 2 || keyCenters.isEmpty()) return emptyList()
+            val xs = points.map { it.first }
+            val ys = points.map { it.second }
+            val bounds =
+                GestureDecoder.Bounds(
+                    left = xs.min(),
+                    top = ys.min(),
+                    right = xs.max(),
+                    bottom = ys.max(),
+                )
+            val path = points.map { GestureDecoder.PathPoint(it.first, it.second) }
+            val centers = keyCenters.mapValues { (letter, centre) -> GestureDecoder.KeyCenter(letter, centre.first, centre.second) }
+            return GestureDecoder(dictionary).decode(path, centers, bounds).map { it.word }
+        }
+    }
+
+/** Makes one controller per input session, each with its own scope so nothing outlives the field. */
+@Singleton
+class KeyboardControllerFactory
+    @Inject
+    constructor(
+        private val suggestions: SuggestionSource,
+        private val glide: GlideDecoder,
+        private val analytics: AnalyticsGate,
+    ) {
+        fun create(
+            editor: TextEditor,
+            context: FieldContext,
+        ): KeyboardController {
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+            return KeyboardController(editor, suggestions, glide, analytics, scope).also { it.bind(context) }
+        }
+    }

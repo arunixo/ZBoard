@@ -110,8 +110,10 @@ object MiniJson {
                 'f' -> parseLiteral("false", JsonValue.Bool(false))
                 'n' -> parseLiteral("null", JsonValue.Null)
                 else ->
-                    if (c == '-' || c.isDigit()) parseNumber()
-                    else throw fail("Unexpected character '$c'")
+                    if (c == '-' || c.isDigit())
+                        parseNumber()
+                    else
+                        throw fail("Unexpected character '$c'")
             }
         }
 
@@ -174,6 +176,9 @@ object MiniJson {
             }
         }
 
+        // The escape-sequence state machine nests four loops deep by nature; splitting it
+        // across functions would hide the single grammar it implements.
+        @Suppress("NestedBlockDepth")
         private fun parseString(): String {
             expect('"')
             val sb = StringBuilder()
@@ -258,7 +263,12 @@ fun JsonValue.optStringOr(key: String, default: String): String = optString(key)
 fun JsonValue.optBool(key: String, default: Boolean = false): Boolean =
     (opt(key) as? JsonValue.Bool)?.value ?: default
 
-fun JsonValue.optNum(key: String, default: Long = 0): Long = (opt(key) as? JsonValue.Num)?.toLong() ?: default
+/** Reads a number, also when an API sent it in quotes ("200"); [default] covers everything else. */
+fun JsonValue.optNum(key: String, default: Long = 0): Long = when (val value = opt(key)) {
+    is JsonValue.Num -> value.toLong()
+    is JsonValue.Str -> value.value.trim().toLongOrNull() ?: default
+    else -> default
+}
 
 fun JsonValue.optArray(key: String): List<JsonValue> = (opt(key) as? JsonValue.Arr)?.items ?: emptyList()
 

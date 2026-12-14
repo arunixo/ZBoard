@@ -59,6 +59,19 @@ class MiniJsonTest {
     }
 
     @Test
+    fun numbersMayArriveInQuotes() {
+        val value = MiniJson.parse("""{"width":"200","height":" 100 ","label":"wide","blank":"","count":3}""")
+
+        // Several web APIs quote their numbers; the accessors should not care.
+        assertEquals(200L, value.optNum("width"))
+        assertEquals(100L, value.optNum("height"))
+        assertEquals(3L, value.optNum("count"))
+        assertEquals(-1L, value.optNum("label", -1L))
+        assertEquals(-1L, value.optNum("blank", -1L))
+        assertEquals(-1L, value.optNum("absent", -1L))
+    }
+
+    @Test
     fun rejectsBrokenDocuments() {
         val broken = listOf(
             "{} trailing",

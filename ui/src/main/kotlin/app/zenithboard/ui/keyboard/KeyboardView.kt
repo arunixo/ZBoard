@@ -1,0 +1,471 @@
+package app.zenithboard.ui.keyboard
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.zenithboard.core.gesture.GestureEvent
+import app.zenithboard.core.gesture.GestureZone
+import app.zenithboard.core.gesture.PointerSample
+import app.zenithboard.core.gesture.SwipeGestureDetector
+import app.zenithboard.core.layout.BuiltLayout
+import app.zenithboard.core.layout.KeyCell
+import app.zenithboard.core.layout.KeyDefinition
+import app.zenithboard.core.layout.LayoutGeometry
+import app.zenithboard.ui.icons.IconPack
+import app.zenithboard.ui.icons.IconPacks
+import app.zenithboard.ui.icons.KeyIcon
+import app.zenithboard.ui.icons.KeyboardIcon
+import app.zenithboard.ui.theme.KeyboardColors
+import app.zenithboard.ui.theme.ResolvedTheme
+import app.zenithboard.ui.theme.toColor
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.roundToInt
+
+private val StripHeight = 44.dp
+private val KeyHeight = 52.dp
+private val KeyGap = 5.dp
+private val RowGap = 7.dp
+private val SidePadding = 4.dp
+private val KeyCornerRadius = 6.dp
+private val PopupCell = 40.dp
+private val PopupHeight = 54.dp
+private const val SUGGESTION_SLOTS = 3
+private const val LONG_PRESS_MILLIS = 380L
+private const val PRESS_ANIMATION_MILLIS = 70
+private const val CURSOR_STEP_DIVISOR = 9f
+
+/**
+ * The whole keyboard: a tool and suggestion strip over four rows of keys.
+ *
+ * Drawing and hit testing share one [BuiltLayout], so what the user sees is exactly what
+ * the gesture rules are applied to. One pointer handler covers the whole key area because
+ * swipes travel across keys: taps, long-press accents, glide typing, swipe-to-space,
+ * swipe-to-delete and dragging the space bar to move the cursor are all resolved there.
+ *
+ * The view never edits text itself; everything it decides leaves as a [KeyboardAction].
+ * [mediaPanel], when given, is drawn in place of the keys while a panel is open.
+ */
+@Composable
+fun KeyboardView(
+    theme: ResolvedTheme,
+    state: KeyboardUiState,
+    onAction: (KeyboardAction) -> Unit,
+    modifier: Modifier = Modifier,
+    mediaPanel: (@Composable (MediaKind) -> Unit)? = null,
+) {
+    val colors = theme.colors
+    val iconPack = remember(theme.iconPackId) { IconPacks.byId(theme.iconPackId) }
+    Column(modifier.fillMaxWidth().background(colors.background.toColor())) {
+        ToolStrip(colors, iconPack, state, onAction)
+        val panel = state.openPanel
+        if (panel != null && mediaPanel != null) mediaPanel(panel) else KeyArea(colors, iconPack, state, onAction)
+    }
+}
+
+private fun togglePanel(kind: MediaKind, open: MediaKind?) =
+    if (open == kind) KeyboardAction.ClosePanel else KeyboardAction.OpenPanel(kind)
+
+/** Microphone, emoji and GIF keys on the left, three suggestions filling the rest. */
+@Composable
+private fun ToolStrip(colors: KeyboardColors, iconPack: IconPack, state: KeyboardUiState, onAction: (KeyboardAction) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(StripHeight).background(colors.stripBackground.toColor()),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ToolKey(KeyboardIcon.MICROPHONE, if (state.voiceListening) colors.accent else colors.stripText, iconPack) {
+            onAction(KeyboardAction.ToggleVoice)
+        }
+        ToolKey(KeyboardIcon.EMOJI, if (state.openPanel == MediaKind.EMOJI) colors.accent else colors.stripText, iconPack) {
+            onAction(togglePanel(MediaKind.EMOJI, state.openPanel))
+        }
+        ToolKey(KeyboardIcon.GIF, if (state.openPanel == MediaKind.GIF) colors.accent else colors.stripText, iconPack) {
+            onAction(togglePanel(MediaKind.GIF, state.openPanel))
+        }
+        Box(Modifier.width(1.dp).height(22.dp).background(colors.divider.toColor()))
+        for (index in 0 until SUGGESTION_SLOTS) {
+            val text = state.suggestions.getOrNull(index).orEmpty()
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        enabled = text.isNotEmpty(),
+                    ) { onAction(KeyboardAction.SelectSuggestion(index)) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = text,
+                    color = colors.stripText.toColor(),
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.ToolKey(icon: KeyboardIcon, tint: Long, iconPack: IconPack, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .width(StripHeight)
+            .fillMaxHeight()
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        KeyIcon(icon, tint.toColor(), iconPack)
+    }
+}
+
+/** A long-press popup that is waiting for the finger to pick one of its candidates. */
+private data class LongPressPopup(val cell: KeyCell, val highlight: Int) {
+
+    /** Index of the candidate under the finger, or -1 when it is outside the popup's reach. */
+    fun candidateAt(x: Float, y: Float, cellWidth: Float, popupHeight: Float): Int {
+        val count = cell.definition.longPress.size
+        if (y < cell.top - popupHeight || y > cell.top + cell.height) return -1
+        val first = cell.centerX - (count - 1) * cellWidth / 2f
+        val index = ((x - first + cellWidth / 2f) / cellWidth).toInt()
+        return if (index in 0 until count) index else -1
+    }
+}
+
+/** What the pointer tracker concluded about one stroke. */
+private sealed interface TrackedEvent {
+    /** Gestures classified by [SwipeGestureDetector]; [x] and [y] are where the finger lifted. */
+    data class Gestures(val events: List<GestureEvent>, val x: Float, val y: Float) : TrackedEvent
+
+    /** The space bar was dragged by this many character positions since the last report. */
+    data class Cursor(val steps: Int) : TrackedEvent
+
+    /** The user picked a long-press candidate. */
+    data class Pick(val text: String) : TrackedEvent
+}
+
+@Composable
+private fun KeyArea(colors: KeyboardColors, iconPack: IconPack, state: KeyboardUiState, onAction: (KeyboardAction) -> Unit) {
+    val rows = remember(state.symbolsPage) { rowsForPage(BuiltinLayouts.english, state.symbolsPage) }
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SidePadding)
+            .height(KeyHeight * rows.size + RowGap * (rows.size - 1)),
+    ) {
+        val density = LocalDensity.current
+        val rowHeight = with(density) { KeyHeight.toPx() }
+        val keyGap = with(density) { KeyGap.toPx() }
+        val rowGap = with(density) { RowGap.toPx() }
+        val areaWidth = constraints.maxWidth.toFloat()
+        val layout = remember(rows, areaWidth, rowHeight) {
+            LayoutGeometry.build(rows, areaWidth, rowHeight * rows.size, keyGap, rowGap)
+        }
+        val keyCenters = remember(layout) { letterCenters(layout) }
+        val pressed = remember { mutableStateOf<String?>(null) }
+        val popup = remember { mutableStateOf<LongPressPopup?>(null) }
+        val currentShiftOn by rememberUpdatedState(state.shiftOn)
+        val currentOnAction by rememberUpdatedState(onAction)
+        val popupCell = with(density) { PopupCell.toPx() }
+        val popupHeight = with(density) { PopupHeight.toPx() }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(layout) {
+                    awaitEachGesture {
+                        trackGesture(layout, popupCell, popupHeight, pressed, popup) { tracked ->
+                            for (action in tracked.toActions(layout, keyCenters, currentShiftOn)) currentOnAction(action)
+                        }
+                    }
+                },
+        )
+
+        for (row in layout.rows) {
+            for (cell in row) {
+                KeyCap(
+                    cell = cell,
+                    isPressed = pressed.value == cell.definition.main,
+                    shiftOn = state.shiftOn,
+                    symbolsPage = state.symbolsPage,
+                    colors = colors,
+                    iconPack = iconPack,
+                    modifier = Modifier
+                        .offset { IntOffset(cell.left.roundToInt(), cell.top.roundToInt()) }
+                        .size(with(density) { cell.width.toDp() }, with(density) { cell.height.toDp() }),
+                )
+            }
+        }
+        popup.value?.let { LongPressPopupView(it, colors, popupCell, popupHeight, areaWidth) }
+    }
+}
+
+/** Maps what the tracker reported onto the actions the input method understands. */
+private fun TrackedEvent.toActions(
+    layout: BuiltLayout,
+    keyCenters: Map<Char, Pair<Float, Float>>,
+    shiftOn: Boolean,
+): List<KeyboardAction> = when (this) {
+    is TrackedEvent.Cursor -> listOf(KeyboardAction.MoveCursor(steps))
+    is TrackedEvent.Pick -> listOf(KeyboardAction.Type(text))
+    is TrackedEvent.Gestures -> events.mapNotNull { it.toAction(layout, keyCenters, x, y, shiftOn) }
+}
+
+private fun GestureEvent.toAction(
+    layout: BuiltLayout,
+    keyCenters: Map<Char, Pair<Float, Float>>,
+    x: Float,
+    y: Float,
+    shiftOn: Boolean,
+): KeyboardAction? = when (this) {
+    is GestureEvent.Tap -> when (zone) {
+        GestureZone.SPACE_BAR -> KeyboardAction.Type(" ")
+        GestureZone.BACKSPACE -> KeyboardAction.Backspace
+        // Sliding onto a key and lifting there presses that key, so the lift point decides.
+        else -> keyAt(layout, x, y)?.let { keyTapAction(it.definition, shiftOn) }
+    }
+
+    GestureEvent.SwipeToDelete -> KeyboardAction.DeleteWord
+    is GestureEvent.SwipeToSpace -> glideAction(trace, keyCenters, addSpace = true)
+    is GestureEvent.GlideCompleted -> glideAction(trace, keyCenters, addSpace = false)
+
+    // Cursor movement is reported by the tracker in character steps, not as raw pixels.
+    is GestureEvent.SpaceBarDrag -> null
+}
+
+internal fun keyTapAction(key: KeyDefinition, shiftOn: Boolean): KeyboardAction = when (key.kind()) {
+    KeyKind.CHARACTER -> KeyboardAction.Type(if (shiftOn) key.shift ?: key.main.uppercase() else key.main)
+    KeyKind.SHIFT -> KeyboardAction.Shift
+    KeyKind.BACKSPACE -> KeyboardAction.Backspace
+    KeyKind.SYMBOLS -> KeyboardAction.ToggleSymbols
+    KeyKind.ENTER -> KeyboardAction.Enter
+    KeyKind.SPACE -> KeyboardAction.Type(" ")
+}
+
+private fun glideAction(trace: List<PointerSample>, keyCenters: Map<Char, Pair<Float, Float>>, addSpace: Boolean) =
+    KeyboardAction.Glide(trace.map { it.x to it.y }, keyCenters, addSpace)
+
+/**
+ * Follows one finger from press to release and reports what it did through [onTracked].
+ *
+ * The stroke itself is classified by [SwipeGestureDetector], which knows nothing about
+ * Compose. This function turns pointer changes into samples and owns the two things that
+ * are view concerns: the long-press timer with its candidate popup, and turning the raw
+ * space-bar drag into whole character steps.
+ *
+ * The gesture state machine nests pointer events, the long-press timer and the space-bar
+ * drag inside one loop on purpose: the three share the same live finger state.
+ */
+@Suppress("NestedBlockDepth")
+private suspend fun AwaitPointerEventScope.trackGesture(
+    layout: BuiltLayout,
+    popupCell: Float,
+    popupHeight: Float,
+    pressed: MutableState<String?>,
+    popup: MutableState<LongPressPopup?>,
+    onTracked: (TrackedEvent) -> Unit,
+) {
+    val down = awaitFirstDown(requireUnconsumed = false)
+    val detector = SwipeGestureDetector()
+    var position = down.position
+    var eventTime = down.uptimeMillis
+    detector.onDown(PointerSample(position.x, position.y, eventTime), zoneOf(layout, position.x, position.y))
+    val downKey = keyAt(layout, position.x, position.y)
+    pressed.value = downKey?.definition?.main
+    // A key only arms the long-press popup while the finger stays inside it.
+    var armedKey = downKey?.takeIf { it.definition.longPress.isNotEmpty() }
+    var dragStepsSent = 0
+    val cursorStep = layout.width / CURSOR_STEP_DIVISOR
+    var lifted = false
+    down.consume()
+
+    while (true) {
+        val event = if (armedKey != null && popup.value == null) {
+            withTimeoutOrNull(LONG_PRESS_MILLIS) { awaitPointerEvent() }
+        } else {
+            awaitPointerEvent()
+        }
+        if (event == null) {
+            // The finger rested on a key with accents: show them and wait for a pick.
+            armedKey?.let { popup.value = LongPressPopup(it, highlight = -1) }
+            armedKey = null
+            continue
+        }
+        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+        position = change.position
+        eventTime = change.uptimeMillis
+        if (!change.pressed) {
+            lifted = true
+            break
+        }
+        val open = popup.value
+        if (open != null) {
+            val index = open.candidateAt(position.x, position.y, popupCell, popupHeight)
+            if (index != open.highlight) popup.value = open.copy(highlight = index)
+        } else {
+            if (armedKey != null && !armedKey.contains(position.x, position.y)) armedKey = null
+            pressed.value = keyAt(layout, position.x, position.y)?.definition?.main
+            val zone = zoneOf(layout, position.x, position.y)
+            when (val midway = detector.onMove(PointerSample(position.x, position.y, eventTime), zone)) {
+                // Sent the moment the glide reaches the space bar, so the word appears
+                // while the finger is still moving.
+                is GestureEvent.SwipeToSpace -> onTracked(TrackedEvent.Gestures(listOf(midway), position.x, position.y))
+
+                is GestureEvent.SpaceBarDrag -> {
+                    val totalSteps = (midway.deltaX / cursorStep).toInt()
+                    val steps = totalSteps - dragStepsSent
+                    if (steps != 0) {
+                        dragStepsSent = totalSteps
+                        onTracked(TrackedEvent.Cursor(steps))
+                    }
+                }
+
+                else -> Unit
+            }
+        }
+        change.consume()
+    }
+
+    pressed.value = null
+    val open = popup.value
+    if (open != null) {
+        popup.value = null
+        onTracked(TrackedEvent.Pick(open.cell.definition.longPress.getOrNull(open.highlight) ?: open.cell.definition.main))
+    } else if (lifted) {
+        val events = detector.onUp(PointerSample(position.x, position.y, eventTime), zoneOf(layout, position.x, position.y))
+        onTracked(TrackedEvent.Gestures(events, position.x, position.y))
+    } else {
+        detector.reset()
+    }
+}
+
+@Composable
+private fun KeyCap(
+    cell: KeyCell,
+    isPressed: Boolean,
+    shiftOn: Boolean,
+    symbolsPage: Boolean,
+    colors: KeyboardColors,
+    iconPack: IconPack,
+    modifier: Modifier,
+) {
+    val kind = cell.definition.kind()
+    val fill = when {
+        isPressed -> colors.keyPressed
+        kind == KeyKind.CHARACTER -> colors.key
+        else -> colors.functionKey
+    }
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) PRESSED_SCALE else 1f,
+        animationSpec = tween(PRESS_ANIMATION_MILLIS),
+        label = "keyPress",
+    )
+    val ink = colors.keyText.toColor()
+    Column(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(RoundedCornerShape(KeyCornerRadius))
+            .background(fill.toColor()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        when (kind) {
+            KeyKind.CHARACTER -> Text(
+                text = if (shiftOn) cell.definition.shift ?: cell.definition.main.uppercase() else cell.definition.main,
+                color = ink,
+                fontSize = 22.sp,
+            )
+
+            KeyKind.SHIFT -> KeyIcon(
+                icon = if (shiftOn) KeyboardIcon.SHIFT_ON else KeyboardIcon.SHIFT,
+                tint = if (shiftOn) colors.accent.toColor() else ink,
+                iconPack = iconPack,
+            )
+
+            KeyKind.BACKSPACE -> KeyIcon(KeyboardIcon.BACKSPACE, ink, iconPack)
+            KeyKind.ENTER -> KeyIcon(KeyboardIcon.ENTER, ink, iconPack)
+            KeyKind.SYMBOLS -> Text(if (symbolsPage) "ABC" else "?123", color = ink, fontSize = 15.sp)
+            KeyKind.SPACE -> Text(BuiltinLayouts.english.bottomRow.spaceLabel, color = ink, fontSize = 14.sp)
+        }
+    }
+}
+
+private const val PRESSED_SCALE = 0.96f
+
+/** The accent candidates of the key under the finger, drawn just above that key. */
+@Composable
+private fun LongPressPopupView(popup: LongPressPopup, colors: KeyboardColors, cellWidth: Float, cellHeight: Float, areaWidth: Float) {
+    val candidates = popup.cell.definition.longPress
+    val totalWidth = cellWidth * candidates.size
+    val left = (popup.cell.centerX - totalWidth / 2f).coerceIn(0f, (areaWidth - totalWidth).coerceAtLeast(0f))
+    val top = (popup.cell.top - cellHeight + popup.cell.height * 0.3f).coerceAtLeast(0f)
+    val density = LocalDensity.current
+    Row(
+        modifier = Modifier
+            .offset { IntOffset(left.roundToInt(), top.roundToInt()) }
+            .width(with(density) { totalWidth.toDp() })
+            .height(with(density) { cellHeight.toDp() }),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (index in candidates.indices) {
+            val selected = index == popup.highlight
+            Box(
+                modifier = Modifier
+                    .width(with(density) { (cellWidth - 2.dp.toPx()).toDp() })
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background((if (selected) colors.accent else colors.keyPressed).toColor()),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = candidates[index],
+                    color = (if (selected) colors.accentInk else colors.keyText).toColor(),
+                    fontSize = 20.sp,
+                )
+            }
+        }
+    }
+}

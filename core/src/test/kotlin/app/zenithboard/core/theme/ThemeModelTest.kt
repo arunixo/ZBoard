@@ -23,18 +23,30 @@ class ThemeModelTest {
              "keyboardBackground":"#111111","keyBackground":"#222222",
              "keyText":"#EEEEEE","accent":"#00FF00"}
         """.trimIndent()
-        val theme = ThemeParser.parse(json)
+        val theme = ThemeParser.parse(json, ThemePresets.STOCK_DARK)
         assertEquals("custom", theme.id)
         assertEquals(true, theme.isDark)
         assertEquals(0xFF111111.toInt(), theme.keyboardBackground)
         assertEquals(0xFF222222.toInt(), theme.keyBackground)
         assertEquals(0xFF00FF00.toInt(), theme.accent)
-        // Unspecified fields keep the stock dark fallback.
-        assertEquals(0xFF5F6368.toInt(), theme.keyPressed)
+        // Unspecified fields keep the colours of the base theme.
+        assertEquals(ThemePresets.STOCK_DARK.keyPressed, theme.keyPressed)
+        assertEquals(ThemePresets.STOCK_DARK.divider, theme.divider)
     }
 
     @Test
-    fun stockPresetsFollowReferencePalette() {
+    fun aThemeThatOnlySetsAnAccentStaysAReadableStockTheme() {
+        val theme = ThemeParser.parse("""{"id":"mine","name":"Mine","accent":"#FF00FF"}""")
+
+        assertEquals(false, theme.isDark)
+        assertEquals(0xFFFF00FF.toInt(), theme.accent)
+        assertEquals(ThemePresets.STOCK_LIGHT.keyBackground, theme.keyBackground)
+        assertEquals(ThemePresets.STOCK_LIGHT.keyText, theme.keyText)
+        assertEquals(ThemePresets.STOCK_LIGHT.keyboardBackground, theme.keyboardBackground)
+    }
+
+    @Test
+    fun stockPresetsKeepTheirDefinedColours() {
         assertEquals(0xFFF1F3F4.toInt(), ThemePresets.STOCK_LIGHT.keyboardBackground)
         assertEquals(0xFFFFFFFF.toInt(), ThemePresets.STOCK_LIGHT.keyBackground)
         assertEquals(0xFF1A73E8.toInt(), ThemePresets.STOCK_LIGHT.accent)

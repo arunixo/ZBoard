@@ -16,8 +16,10 @@ object TextRules {
         previous == null || isSentenceTerminator(previous)
 
     fun capitalizeFirst(word: String): String =
-        if (word.isEmpty()) word
-        else word.substring(0, 1).uppercase() + word.substring(1).lowercase()
+        if (word.isEmpty())
+            word
+        else
+            word.substring(0, 1).uppercase() + word.substring(1).lowercase()
 
     /**
      * Re-applies the capitalisation the user typed onto a suggestion. `helo` picks

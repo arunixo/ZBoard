@@ -30,27 +30,32 @@ object ThemeParser {
 
     class ThemeParseException(message: String) : RuntimeException(message)
 
-    fun parse(json: String): ThemeDefinition {
+    /**
+     * Reads a theme file. Every slot the file leaves out, and the `dark` flag when it is
+     * absent, come from [base]; so a theme that only sets an accent stays a complete,
+     * readable palette on top of the theme it was chosen over.
+     */
+    fun parse(json: String, base: ThemeDefinition = ThemePresets.STOCK_LIGHT): ThemeDefinition {
         val value = MiniJson.parse(json)
         if (value !is JsonValue.Obj) {
             throw ThemeParseException("Theme root must be a JSON object")
         }
         val id = value.optString("id") ?: throw ThemeParseException("Theme is missing 'id'")
         val name = value.optString("name") ?: id
-        return ThemeDefinition(
+        return base.copy(
             id = id,
             name = name,
-            isDark = value.optBool("dark"),
-            keyboardBackground = color(value, "keyboardBackground", 0xFF1F2021.toInt()),
-            keyBackground = color(value, "keyBackground", 0xFF3C4043.toInt()),
-            keyPressed = color(value, "keyPressed", 0xFF5F6368.toInt()),
-            keyText = color(value, "keyText", 0xFFE8EAED.toInt()),
-            accent = color(value, "accent", 0xFF8AB4F8.toInt()),
-            stripBackground = color(value, "stripBackground", 0xFF1F2021.toInt()),
-            stripText = color(value, "stripText", 0xFFE8EAED.toInt()),
-            panelBackground = color(value, "panelBackground", 0xFF1F2021.toInt()),
-            panelText = color(value, "panelText", 0xFFE8EAED.toInt()),
-            divider = color(value, "divider", 0xFF3C4043.toInt()),
+            isDark = value.optBool("dark", base.isDark),
+            keyboardBackground = color(value, "keyboardBackground", base.keyboardBackground),
+            keyBackground = color(value, "keyBackground", base.keyBackground),
+            keyPressed = color(value, "keyPressed", base.keyPressed),
+            keyText = color(value, "keyText", base.keyText),
+            accent = color(value, "accent", base.accent),
+            stripBackground = color(value, "stripBackground", base.stripBackground),
+            stripText = color(value, "stripText", base.stripText),
+            panelBackground = color(value, "panelBackground", base.panelBackground),
+            panelText = color(value, "panelText", base.panelText),
+            divider = color(value, "divider", base.divider),
         )
     }
 
@@ -72,9 +77,9 @@ object ThemeParser {
 }
 
 /**
- * Built-in presets. `stock_light` / `stock_dark` follow the reference palette
- * (#F1F3F4 background, white keys, #1A73E8 accent — and the dark equivalents),
- * the rest are premium presets including the anime-flavoured Sakura.
+ * Built-in presets, written for this keyboard. `stock_light` is the default: a light grey
+ * surface, white keys and a blue accent. `stock_dark` is its dark counterpart; the rest
+ * range from the bright Aurora and Ocean to the warm Sunset and the pale Sakura.
  */
 object ThemePresets {
 
@@ -191,7 +196,13 @@ object ThemePresets {
     )
 
     val ALL: List<ThemeDefinition> = listOf(
-        STOCK_LIGHT, STOCK_DARK, AURORA, OCEAN, SUNSET, SAKURA, MIDNIGHT,
+        STOCK_LIGHT,
+        STOCK_DARK,
+        AURORA,
+        OCEAN,
+        SUNSET,
+        SAKURA,
+        MIDNIGHT,
     )
 
     fun byId(id: String): ThemeDefinition? = ALL.firstOrNull { it.id == id }

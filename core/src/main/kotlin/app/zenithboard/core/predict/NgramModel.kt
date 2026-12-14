@@ -3,36 +3,75 @@ package app.zenithboard.core.predict
 /**
  * Bigram next-word model with a small hand-seeded corpus of frequent transitions.
  *
- * Observations are kept strictly in memory; [clear] wipes everything, which the IME
- * calls on field switches and when the input view hides. Nothing is ever written to
- * disk (privacy constitution §7.1).
+ * Seeded knowledge and observations from the current session are stored separately:
+ * [clear] wipes only what the user taught the model, so a fresh input field still
+ * predicts from the bundled seeds. Everything lives in memory; nothing here touches
+ * disk, which is what the privacy constitution requires of anything that has seen
+ * what the user typed.
  */
-class NgramModel {
+class NgramModel(seeds: List<Pair<String, String>> = emptyList()) {
 
-    private val bigrams = HashMap<String, HashMap<String, Int>>(256)
+    private val seeded = HashMap<String, HashMap<String, Int>>(256)
+    private val session = HashMap<String, HashMap<String, Int>>(64)
+    private val seededTokens = HashSet<String>()
+    private val sessionTokens = HashSet<String>()
 
+    init {
+        for ((first, second) in seeds) record(seeded, seededTokens, first, second)
+    }
+
+    /** Records that [next] followed [previous] once during this session. */
     fun observe(previous: String, next: String) {
+        record(session, sessionTokens, previous, next)
+    }
+
+    private fun record(table: HashMap<String, HashMap<String, Int>>, tokens: HashSet<String>, previous: String, next: String) {
         val prev = previous.trim().lowercase()
         val nxt = next.trim().lowercase()
         if (prev.isEmpty() || nxt.isEmpty() || prev.length > MAX_TOKEN_LENGTH || nxt.length > MAX_TOKEN_LENGTH) return
-        val row = bigrams.getOrPut(prev) { HashMap(4) }
+        val row = table.getOrPut(prev) { HashMap(4) }
         row[nxt] = (row[nxt] ?: 0) + 1
+        tokens.add(prev)
+        tokens.add(nxt)
     }
 
-    fun association(previous: String, next: String): Int =
-        bigrams[previous.trim().lowercase()]?.get(next.trim().lowercase()) ?: 0
+    /** How many times [next] followed [previous], seeds and session observations combined. */
+    fun association(previous: String, next: String): Int {
+        val prev = previous.trim().lowercase()
+        val nxt = next.trim().lowercase()
+        return (seeded[prev]?.get(nxt) ?: 0) + (session[prev]?.get(nxt) ?: 0)
+    }
+
+    /** Every token seen after [previous] with its combined count. */
+    fun successors(previous: String): Map<String, Int> {
+        val prev = previous.trim().lowercase()
+        val merged = HashMap<String, Int>()
+        seeded[prev]?.forEach { (token, count) -> merged[token] = count }
+        session[prev]?.forEach { (token, count) -> merged[token] = (merged[token] ?: 0) + count }
+        return merged
+    }
+
+    /** Total observations behind [previous]; 0 when the model has never seen it. */
+    fun totalCount(previous: String): Int = successors(previous).values.sum()
+
+    /** Number of distinct tokens the model knows, seeds included. */
+    fun vocabularySize(): Int = seededTokens.size + sessionTokens.count { it !in seededTokens }
 
     /** Most likely next tokens after [previous], strongest first. */
     fun predictNext(previous: String, limit: Int = 5): List<String> {
-        val row = bigrams[previous.trim().lowercase()] ?: return emptyList()
-        return row.entries
+        if (limit <= 0) return emptyList()
+        return successors(previous)
+            .entries
             .sortedByDescending { it.value }
             .take(limit)
             .map { it.key }
     }
 
-    /** Removes the whole model from memory. Called whenever the input session resets. */
-    fun clear() = bigrams.clear()
+    /** Forgets every observation made during this session; the seeds stay. */
+    fun clear() {
+        session.clear()
+        sessionTokens.clear()
+    }
 
     companion object {
 
@@ -75,5 +114,8 @@ class NgramModel {
             "very" to "much", "last" to "night", "next" to "time", "this" to "is",
             "that" to "is", "there" to "is", "there" to "are", "tonight" to "at",
         )
+
+        /** A model that already knows the bundled English transitions. */
+        fun withDefaultSeeds(): NgramModel = NgramModel(DEFAULT_SEEDS)
     }
 }

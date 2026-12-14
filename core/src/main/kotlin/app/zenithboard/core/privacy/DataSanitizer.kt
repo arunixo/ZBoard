@@ -24,6 +24,12 @@ object DataSanitizer {
     fun sanitizeThrowable(throwable: Throwable): String =
         sanitize("${throwable.javaClass.simpleName}: ${throwable.message.orEmpty()}")
 
+    /**
+     * Replaces user content with a shape-only description. Used when a diagnostic line
+     * should mention that content existed without carrying any of its characters.
+     */
+    fun describe(content: CharSequence?): String = if (content == null) "none" else "len=${content.length}"
+
     const val REDACTED_URL = "[redacted-url]"
     const val REDACTED_NETWORK = "[redacted-network]"
     const val REDACTED_CONTACT = "[redacted-contact]"

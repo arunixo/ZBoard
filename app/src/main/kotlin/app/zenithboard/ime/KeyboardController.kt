@@ -1,0 +1,360 @@
+package app.zenithboard.ime
+
+import app.zenithboard.core.privacy.AnalyticsDimension
+import app.zenithboard.core.privacy.AnalyticsEvent
+import app.zenithboard.core.privacy.AnalyticsGate
+import app.zenithboard.core.text.TextRules
+import app.zenithboard.engine.FieldContext
+import app.zenithboard.engine.Suggestion
+import app.zenithboard.engine.SuggestionKind
+import app.zenithboard.ui.keyboard.KeyboardAction
+import app.zenithboard.ui.keyboard.KeyboardUiState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** The engine as the controller needs it; kept small so the controller can be tested with a fake. */
+interface SuggestionSource {
+    suspend fun suggestions(
+        typed: String,
+        context: List<String>,
+    ): List<Suggestion>
+
+    fun onWordCommitted(
+        previousWord: String?,
+        word: String,
+        field: FieldContext,
+    )
+
+    fun resetSession()
+}
+
+/** Turns a glide trace into candidate words. */
+interface GlideDecoder {
+    fun decode(
+        points: List<Pair<Float, Float>>,
+        keyCenters: Map<Char, Pair<Float, Float>>,
+    ): List<String>
+}
+
+/**
+ * The keyboard's brain between the view and the field: one instance per input session.
+ *
+ * Every [KeyboardAction] from the view is translated into edits on a [TextEditor], and
+ * every edit is followed by a suggestion refresh. A private field (incognito or a
+ * password) is treated strictly here, before anything reaches the engine: no word typed
+ * into it is handed to [SuggestionSource], the engine is never told the words that came
+ * before the cursor, a password field gets no suggestions at all, and a private field
+ * gets none while no word is being typed. The engine refuses to learn from such fields a
+ * second time, so a mistake in one place does not become a leak. This class never keeps
+ * typed text for longer than the current word, which it needs to know when a word has
+ * ended. Analytics events carry counts only.
+ *
+ * [scope] must be a UI-thread scope; the suggestion source does its own threading.
+ */
+class KeyboardController(
+    private val editor: TextEditor,
+    private val suggestions: SuggestionSource,
+    private val glide: GlideDecoder,
+    private val analytics: AnalyticsGate,
+    private val scope: CoroutineScope,
+) {
+    private val _state = MutableStateFlow(KeyboardUiState())
+    val state: StateFlow<KeyboardUiState> = _state.asStateFlow()
+
+    private var fieldContext: FieldContext = FieldContext(incognito = false, password = false)
+    private var manualShift = false
+    private var autoShift = false
+
+    /** Letters typed since the last word boundary; empty once a space or punctuation was typed. */
+    private var pendingWord = StringBuilder()
+    private var previousWord: String? = null
+    private var suggestionsJob: Job? = null
+
+    /** Set by the input method so the controller can start and stop a voice session. */
+    var onVoiceToggle: (() -> Unit)? = null
+
+    /** Prepares the controller for a new field. [context] comes from the editor's flags. */
+    fun bind(context: FieldContext) {
+        fieldContext = context
+        manualShift = false
+        pendingWord.setLength(0)
+        previousWord = wordBeforeCursor()
+        refreshShift()
+        _state.value = KeyboardUiState(shiftOn = autoShift)
+        refreshSuggestions()
+    }
+
+    /** Leaves the field: pending suggestions are dropped and everything learned in the session is forgotten. */
+    fun unbind() {
+        suggestionsJob?.cancel()
+        suggestionsJob = null
+        suggestions.resetSession()
+        pendingWord.setLength(0)
+        previousWord = null
+        onVoiceToggle = null
+        _state.value = KeyboardUiState()
+    }
+
+    /** The word before the cursor, the left half of the next pair the engine could learn. Not read in a private field. */
+    private fun wordBeforeCursor(): String? =
+        if (fieldContext.learningAllowed) {
+            TextRules.previousWords(
+                editor.textBeforeCursor().orEmpty(),
+                1,
+            ).firstOrNull()?.lowercase()
+        } else {
+            null
+        }
+
+    /** True while the field forbids learning (incognito or a password). */
+    val learningAllowed: Boolean get() = fieldContext.learningAllowed
+
+    /** True while the edited field is marked private; cloud features need the user's explicit opt-in there. */
+    val fieldIncognito: Boolean get() = fieldContext.incognito
+
+    fun handle(action: KeyboardAction) {
+        when (action) {
+            is KeyboardAction.Type -> type(action.text)
+            KeyboardAction.Backspace -> backspace()
+            KeyboardAction.DeleteWord -> deleteWord()
+            KeyboardAction.Shift -> {
+                manualShift = !manualShift
+                publishShift()
+            }
+
+            KeyboardAction.ToggleSymbols -> _state.update { it.copy(symbolsPage = !it.symbolsPage) }
+            KeyboardAction.Enter -> enter()
+            is KeyboardAction.MoveCursor -> moveCursor(action.steps)
+            is KeyboardAction.SelectSuggestion -> selectSuggestion(action.index)
+            is KeyboardAction.Glide -> glideTyping(action.points, action.keyCenters, action.addSpace)
+            KeyboardAction.ToggleVoice -> onVoiceToggle?.invoke()
+            is KeyboardAction.OpenPanel -> _state.update { it.copy(openPanel = action.kind) }
+            KeyboardAction.ClosePanel -> _state.update { it.copy(openPanel = null) }
+            is KeyboardAction.InsertMedia -> insertMedia(action.item.title, action.item.fullUrl)
+        }
+    }
+
+    /** Types text that arrived as a whole (voice typing). */
+    fun commitWholeText(text: String) {
+        val spoken = text.trim()
+        if (spoken.isEmpty()) return
+        // Dictation that lands right behind a word is separated from it, as if it had been typed.
+        if (editor.textBeforeCursor(1).orEmpty().lastOrNull()?.isLetterOrDigit() == true) editor.commit(" ")
+        editor.commit(spoken)
+        val words = TextRules.previousWords(spoken, MAX_VOICE_WORDS_LEARNED)
+        var previous = previousWord
+        for (word in words) {
+            learn(previous, word)
+            previous = word.lowercase()
+        }
+        previousWord = previous
+        pendingWord.setLength(0)
+        refreshShift()
+        refreshSuggestions()
+    }
+
+    /** Mirrors the voice session so the microphone key can show that it is live. */
+    fun setVoiceListening(active: Boolean) {
+        _state.update { it.copy(voiceListening = active) }
+    }
+
+    private fun type(text: String) {
+        when {
+            text == " " -> {
+                val before = editor.textBeforeCursor(2).orEmpty()
+                if (TextRules.endsWithSingleSpace(before)) {
+                    // The second space in a row becomes a full stop, as on the reference keyboard.
+                    editor.deleteBeforeCursor(1)
+                    editor.commit(". ")
+                } else {
+                    editor.commit(" ")
+                }
+                endWord()
+            }
+
+            text.length == 1 && text[0].isLetter() -> {
+                editor.commit(text)
+                pendingWord.append(text)
+                manualShift = false
+            }
+
+            else -> {
+                editor.commit(text)
+                // Punctuation ends a word; emoji and other symbols simply sit between words.
+                if (text.isNotEmpty() && !text[0].isLetterOrDigit()) endWord() else pendingWord.setLength(0)
+            }
+        }
+        refreshShift()
+        refreshSuggestions()
+    }
+
+    private fun backspace() {
+        editor.deleteBeforeCursor(1)
+        if (pendingWord.isNotEmpty()) pendingWord.setLength(pendingWord.length - 1)
+        refreshShift()
+        refreshSuggestions()
+    }
+
+    private fun deleteWord() {
+        editor.deleteWordBeforeCursor()
+        pendingWord.setLength(0)
+        previousWord = wordBeforeCursor()
+        refreshShift()
+        refreshSuggestions()
+    }
+
+    private fun enter() {
+        editor.performEditorAction()
+        endWord()
+        manualShift = false
+        refreshShift()
+        refreshSuggestions()
+    }
+
+    private fun moveCursor(steps: Int) {
+        if (steps == 0) return
+        editor.moveCursor(steps)
+        // The cursor left the word being typed, so its letters are no longer known.
+        pendingWord.setLength(0)
+        manualShift = false
+        refreshShift()
+        refreshSuggestions()
+    }
+
+    private fun selectSuggestion(index: Int) {
+        val suggestion = _state.value.suggestions.getOrNull(index) ?: return
+        val before = editor.textBeforeCursor().orEmpty()
+        val typed = TextRules.currentWordPrefix(before)
+        if (typed.isNotBlank()) {
+            // Replaces the word under the cursor; otherwise the suggestion is the next word.
+            if (!editor.deleteBeforeCursor(typed.length)) return
+        }
+        val word = TextRules.matchCapitalization(suggestion, typed)
+        editor.commit("$word ")
+        learn(previousWord, word)
+        previousWord = word.lowercase()
+        pendingWord.setLength(0)
+        manualShift = false
+        analytics.track(AnalyticsEvent.SUGGESTION_ACCEPTED, mapOf(AnalyticsDimension.COUNT to 1L))
+        refreshShift()
+        refreshSuggestions()
+    }
+
+    private fun glideTyping(
+        points: List<Pair<Float, Float>>,
+        keyCenters: Map<Char, Pair<Float, Float>>,
+        addSpace: Boolean,
+    ) {
+        val word = glide.decode(points, keyCenters).firstOrNull() ?: return
+        val typed = TextRules.currentWordPrefix(editor.textBeforeCursor().orEmpty())
+        if (typed.isNotBlank() && !editor.deleteBeforeCursor(typed.length)) return
+        val matched = if (typed.isBlank()) word else TextRules.matchCapitalization(word, typed)
+        editor.commit(if (addSpace) "$matched " else matched)
+        learn(previousWord, matched)
+        previousWord = matched.lowercase()
+        pendingWord.setLength(0)
+        manualShift = false
+        analytics.track(AnalyticsEvent.GLIDE_COMPLETED, mapOf(AnalyticsDimension.COUNT to 1L))
+        refreshShift()
+        refreshSuggestions()
+    }
+
+    private fun insertMedia(
+        character: String,
+        url: String,
+    ) {
+        if (url.isEmpty()) {
+            editor.commit(character)
+        } else {
+            // Rich content (an inline GIF) needs a content provider owned by the keyboard;
+            // until that exists the link is typed so nothing is silently dropped.
+            editor.commit("$url ")
+            endWord()
+        }
+        refreshShift()
+        refreshSuggestions()
+    }
+
+    /** Forgets the word being typed once it is complete, and hands it to the engine for learning. */
+    private fun endWord() {
+        val word = pendingWord.toString()
+        if (word.length >= MIN_LEARNED_WORD_LENGTH) learn(previousWord, word)
+        if (word.isNotEmpty()) previousWord = word.lowercase()
+        pendingWord.setLength(0)
+    }
+
+    private fun learn(
+        previous: String?,
+        word: String,
+    ) {
+        // Nothing typed into a private field is passed on, even to be refused.
+        if (!fieldContext.learningAllowed) return
+        suggestions.onWordCommitted(previous?.lowercase(), word.lowercase(), fieldContext)
+    }
+
+    private fun refreshShift() {
+        val before = editor.textBeforeCursor(2).orEmpty()
+        val last = before.lastOrNull()
+        // A fresh field, or a full stop followed by a space, starts a new sentence.
+        val afterSentenceEnd = last == ' ' && before.length >= 2 && TextRules.isSentenceTerminator(before[before.length - 2])
+        autoShift = TextRules.shouldCapitalizeAfter(last) || afterSentenceEnd
+        publishShift()
+    }
+
+    private fun publishShift() {
+        val on = manualShift || autoShift
+        _state.update { if (it.shiftOn == on) it else it.copy(shiftOn = on) }
+    }
+
+    private fun refreshSuggestions() {
+        suggestionsJob?.cancel()
+        val learning = fieldContext.learningAllowed
+        if (fieldContext.password) {
+            // A password is never completed, corrected or predicted: the engine is not asked at all.
+            suggestionsJob = null
+            publishSuggestions(emptyList())
+            return
+        }
+        suggestionsJob =
+            scope.launch {
+                val before = editor.textBeforeCursor().orEmpty()
+                val typed = TextRules.currentWordPrefix(before)
+                // A private field gives the engine the word being typed and nothing that came before it,
+                // so it can complete that word but cannot predict a next word from the field's text.
+                val context = if (learning) TextRules.previousWords(before, CONTEXT_WORDS) else emptyList()
+                val shown =
+                    if (!learning && typed.isBlank()) {
+                        emptyList()
+                    } else {
+                        suggestions.suggestions(typed, context).map { candidate ->
+                            when {
+                                typed.isBlank() || candidate.kind == SuggestionKind.NEXT_WORD -> candidate.text
+                                else -> TextRules.matchCapitalization(candidate.text, typed)
+                            }
+                        }
+                    }
+                publishSuggestions(shown)
+                if (shown.isNotEmpty()) {
+                    analytics.track(AnalyticsEvent.SUGGESTION_SHOWN, mapOf(AnalyticsDimension.COUNT to shown.size.toLong()))
+                }
+            }
+    }
+
+    private fun publishSuggestions(shown: List<String>) {
+        _state.update { if (it.suggestions == shown) it else it.copy(suggestions = shown) }
+    }
+
+    private companion object {
+        /** Shorter fragments ("a", "I") are not worth learning. */
+        const val MIN_LEARNED_WORD_LENGTH = 2
+
+        /** Words of context handed to the engine; the model is a bigram model. */
+        const val CONTEXT_WORDS = 2
+        const val MAX_VOICE_WORDS_LEARNED = 32
+    }
+}
