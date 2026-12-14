@@ -2,7 +2,6 @@ package app.zenithboard.ui.media
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +20,6 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -198,7 +196,7 @@ private fun MediaGrid(
     }
 
     PanelHeader(colors, iconPack, onAction) {
-        SearchField(query, kind, colors) { query = it }
+        SearchField(query, colors, placeholder = if (kind == MediaKind.GIF) "Search GIFs" else "Search stickers") { query = it }
     }
     val problem = failure
     if (problem != null) {
@@ -244,7 +242,7 @@ private fun MediaGrid(
 }
 
 @Composable
-private fun SearchField(query: String, kind: MediaKind, colors: KeyboardColors, onQuery: (String) -> Unit) {
+private fun SearchField(query: String, colors: KeyboardColors, placeholder: String, onQuery: (String) -> Unit) {
     BasicTextField(
         value = query,
         onValueChange = onQuery,
@@ -261,7 +259,7 @@ private fun SearchField(query: String, kind: MediaKind, colors: KeyboardColors, 
             Box(contentAlignment = Alignment.CenterStart) {
                 if (query.isEmpty()) {
                     Text(
-                        text = if (kind == MediaKind.GIF) "Search GIFs" else "Search stickers",
+                        text = placeholder,
                         color = colors.panelText.toColor().copy(alpha = 0.6f),
                         fontSize = 16.sp,
                         maxLines = 1,
@@ -275,31 +273,41 @@ private fun SearchField(query: String, kind: MediaKind, colors: KeyboardColors, 
 
 @Composable
 private fun EmojiPicker(colors: KeyboardColors, iconPack: IconPack, onAction: (KeyboardAction) -> Unit) {
-    var categoryIndex by remember { mutableStateOf(0) }
-    val category = EmojiCatalog.categories[categoryIndex]
+    var query by remember { mutableStateOf("") }
+    var tone by remember { mutableStateOf(SkinTone.DEFAULT) }
+    val index = remember { EmojiSearchIndex() }
+    // The catalogue is small and fully in memory, so re-filtering per query is instant.
+    val items = remember(query, tone) {
+        index.search(query).map { item ->
+            val character = EmojiSkinTones.apply(item.title, tone)
+            if (character == item.title) item else item.copy(title = character)
+        }
+    }
     PanelHeader(colors, iconPack, onAction) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for ((index, entry) in EmojiCatalog.categories.withIndex()) {
-                val selected = index == categoryIndex
-                Text(
-                    text = entry.name,
-                    color = (if (selected) colors.accentInk else colors.panelText).toColor(),
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background((if (selected) colors.accent else colors.key).toColor())
-                        .clickable { categoryIndex = index }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                )
-            }
+        SearchField(query, colors, placeholder = "Search emoji") { query = it }
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        for (candidate in SkinTone.entries) {
+            Text(
+                text = EmojiSkinTones.apply("\uD83D\uDC4D", candidate),
+                fontSize = 20.sp,
+                color = colors.panelText.toColor(),
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background((if (tone == candidate) colors.accent else colors.key).toColor())
+                    .clickable { tone = candidate }
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            )
         }
     }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(44.dp),
         modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
     ) {
-        items(category.items, key = { it.id }) { item ->
+        items(items, key = { it.id }) { item ->
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

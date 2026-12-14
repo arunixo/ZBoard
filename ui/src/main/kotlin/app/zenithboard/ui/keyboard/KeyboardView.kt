@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.pointerInput
@@ -48,7 +50,9 @@ import app.zenithboard.core.gesture.SwipeGestureDetector
 import app.zenithboard.core.layout.BuiltLayout
 import app.zenithboard.core.layout.KeyCell
 import app.zenithboard.core.layout.KeyDefinition
+import app.zenithboard.core.layout.LanguagePack
 import app.zenithboard.core.layout.LayoutGeometry
+import app.zenithboard.core.layout.OneHandedSide
 import app.zenithboard.ui.icons.IconPack
 import app.zenithboard.ui.icons.IconPacks
 import app.zenithboard.ui.icons.KeyIcon
@@ -71,6 +75,7 @@ private const val SUGGESTION_SLOTS = 3
 private const val LONG_PRESS_MILLIS = 380L
 private const val PRESS_ANIMATION_MILLIS = 70
 private const val CURSOR_STEP_DIVISOR = 9f
+private const val ONE_HANDED_FRACTION = 0.86f
 
 /**
  * The whole keyboard: a tool and suggestion strip over four rows of keys.
@@ -90,13 +95,79 @@ fun KeyboardView(
     onAction: (KeyboardAction) -> Unit,
     modifier: Modifier = Modifier,
     mediaPanel: (@Composable (MediaKind) -> Unit)? = null,
+    pack: LanguagePack = BuiltinLayouts.english,
 ) {
     val colors = theme.colors
     val iconPack = remember(theme.iconPackId) { IconPacks.byId(theme.iconPackId) }
     Column(modifier.fillMaxWidth().background(colors.background.toColor())) {
         ToolStrip(colors, iconPack, state, onAction)
         val panel = state.openPanel
-        if (panel != null && mediaPanel != null) mediaPanel(panel) else KeyArea(colors, iconPack, state, onAction)
+        val pending = state.pendingTranslation
+        when {
+            state.paletteOpen ->
+                CommandPalette(
+                    colors = colors,
+                    onRun = { command, argument -> onAction(KeyboardAction.RunCommand(command.id, argument)) },
+                    onClose = { onAction(KeyboardAction.TogglePalette) },
+                )
+
+            pending != null ->
+                TranslationOverlay(
+                    colors = colors,
+                    pending = pending,
+                    onResolve = { accepted, edited -> onAction(KeyboardAction.ResolveTranslation(accepted, edited)) },
+                )
+
+            panel != null && mediaPanel != null -> mediaPanel(panel)
+            else -> KeyAreaDock(colors, iconPack, state, pack, onAction)
+        }
+    }
+}
+
+/** The key area, shrunk and slid to one side while one-handed mode is active. */
+@Composable
+private fun KeyAreaDock(
+    colors: KeyboardColors,
+    iconPack: IconPack,
+    state: KeyboardUiState,
+    pack: LanguagePack,
+    onAction: (KeyboardAction) -> Unit,
+) {
+    if (state.oneHanded == OneHandedSide.NONE) {
+        KeyArea(colors, iconPack, state, pack, onAction)
+        return
+    }
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        if (state.oneHanded == OneHandedSide.RIGHT) DockStrip(colors, state, onAction, Modifier.weight(1f))
+        Box(Modifier.weight(ONE_HANDED_FRACTION)) { KeyArea(colors, iconPack, state, pack, onAction) }
+        if (state.oneHanded == OneHandedSide.LEFT) DockStrip(colors, state, onAction, Modifier.weight(1f))
+    }
+}
+
+/** The strip beside a docked keyboard: a tap swaps the docking side. */
+@Composable
+private fun DockStrip(
+    colors: KeyboardColors,
+    state: KeyboardUiState,
+    onAction: (KeyboardAction) -> Unit,
+    modifier: Modifier,
+) {
+    Box(
+        modifier =
+            modifier
+                .fillMaxHeight()
+                .clickable {
+                    val next =
+                        if (state.oneHanded == OneHandedSide.LEFT) OneHandedSide.RIGHT else OneHandedSide.LEFT
+                    onAction(KeyboardAction.SetOneHanded(next))
+                },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = if (state.oneHanded == OneHandedSide.LEFT) ">" else "<",
+            color = colors.stripText.toColor(),
+            fontSize = 20.sp,
+        )
     }
 }
 
@@ -121,7 +192,9 @@ private fun ToolStrip(colors: KeyboardColors, iconPack: IconPack, state: Keyboar
         }
         Box(Modifier.width(1.dp).height(22.dp).background(colors.divider.toColor()))
         for (index in 0 until SUGGESTION_SLOTS) {
-            val text = state.suggestions.getOrNull(index).orEmpty()
+            // Context reactions replace the word suggestions while the text calls for them.
+            val reaction = state.reactions.getOrNull(index)
+            val text = reaction ?: state.suggestions.getOrNull(index).orEmpty()
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -130,7 +203,9 @@ private fun ToolStrip(colors: KeyboardColors, iconPack: IconPack, state: Keyboar
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         enabled = text.isNotEmpty(),
-                    ) { onAction(KeyboardAction.SelectSuggestion(index)) },
+                    ) {
+                        if (reaction != null) onAction(KeyboardAction.Type(reaction)) else onAction(KeyboardAction.SelectSuggestion(index))
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -179,13 +254,22 @@ private sealed interface TrackedEvent {
     /** The space bar was dragged by this many character positions since the last report. */
     data class Cursor(val steps: Int) : TrackedEvent
 
-    /** The user picked a long-press candidate. */
-    data class Pick(val text: String) : TrackedEvent
+    /** The user picked a long-press candidate; [fromKey] is the key the press began on. */
+    data class Pick(val text: String, val fromKey: String) : TrackedEvent
 }
 
 @Composable
-private fun KeyArea(colors: KeyboardColors, iconPack: IconPack, state: KeyboardUiState, onAction: (KeyboardAction) -> Unit) {
-    val rows = remember(state.symbolsPage) { rowsForPage(BuiltinLayouts.english, state.symbolsPage) }
+private fun KeyArea(
+    colors: KeyboardColors,
+    iconPack: IconPack,
+    state: KeyboardUiState,
+    pack: LanguagePack,
+    onAction: (KeyboardAction) -> Unit,
+) {
+    val rows =
+        remember(state.hackerMode, state.symbolsPage, pack) {
+            if (state.hackerMode) HackerLayoutProvider.rowsForPage(state.symbolsPage) else rowsForPage(pack, state.symbolsPage)
+        }
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
@@ -227,6 +311,9 @@ private fun KeyArea(colors: KeyboardColors, iconPack: IconPack, state: KeyboardU
                     isPressed = pressed.value == cell.definition.main,
                     shiftOn = state.shiftOn,
                     symbolsPage = state.symbolsPage,
+                    spaceLabel = pack.bottomRow.spaceLabel,
+                    ctrlArmed = state.ctrlArmed,
+                    altArmed = state.altArmed,
                     colors = colors,
                     iconPack = iconPack,
                     modifier = Modifier
@@ -246,9 +333,20 @@ private fun TrackedEvent.toActions(
     shiftOn: Boolean,
 ): List<KeyboardAction> = when (this) {
     is TrackedEvent.Cursor -> listOf(KeyboardAction.MoveCursor(steps))
-    is TrackedEvent.Pick -> listOf(KeyboardAction.Type(text))
+    is TrackedEvent.Pick -> listOf(pickAction(fromKey, text))
     is TrackedEvent.Gestures -> events.mapNotNull { it.toAction(layout, keyCenters, x, y, shiftOn) }
 }
+
+/** Long-pressing the Fn key picks an F-key; everywhere else a pick types the candidate. */
+private fun pickAction(
+    fromKey: String,
+    text: String,
+): KeyboardAction =
+    if (fromKey == CommandKeys.FN) {
+        FunctionKey.fromLabel(text)?.let { KeyboardAction.Function(it) } ?: KeyboardAction.Type(text)
+    } else {
+        KeyboardAction.Type(text)
+    }
 
 private fun GestureEvent.toAction(
     layout: BuiltLayout,
@@ -279,6 +377,13 @@ internal fun keyTapAction(key: KeyDefinition, shiftOn: Boolean): KeyboardAction 
     KeyKind.SYMBOLS -> KeyboardAction.ToggleSymbols
     KeyKind.ENTER -> KeyboardAction.Enter
     KeyKind.SPACE -> KeyboardAction.Type(" ")
+    KeyKind.ESC -> KeyboardAction.Function(FunctionKey.ESC)
+    KeyKind.TAB -> KeyboardAction.Function(FunctionKey.TAB)
+    KeyKind.CTRL -> KeyboardAction.Function(FunctionKey.CTRL)
+    KeyKind.ALT -> KeyboardAction.Function(FunctionKey.ALT)
+    // Tap sends F1; the long-press popup offers F1-F4.
+    KeyKind.FN -> KeyboardAction.Function(FunctionKey.FN1)
+    KeyKind.PALETTE -> KeyboardAction.TogglePalette
 }
 
 private fun glideAction(trace: List<PointerSample>, keyCenters: Map<Char, Pair<Float, Float>>, addSpace: Boolean) =
@@ -369,7 +474,8 @@ private suspend fun AwaitPointerEventScope.trackGesture(
     val open = popup.value
     if (open != null) {
         popup.value = null
-        onTracked(TrackedEvent.Pick(open.cell.definition.longPress.getOrNull(open.highlight) ?: open.cell.definition.main))
+        val text = open.cell.definition.longPress.getOrNull(open.highlight) ?: open.cell.definition.main
+        onTracked(TrackedEvent.Pick(text, open.cell.definition.main))
     } else if (lifted) {
         val events = detector.onUp(PointerSample(position.x, position.y, eventTime), zoneOf(layout, position.x, position.y))
         onTracked(TrackedEvent.Gestures(events, position.x, position.y))
@@ -384,6 +490,9 @@ private fun KeyCap(
     isPressed: Boolean,
     shiftOn: Boolean,
     symbolsPage: Boolean,
+    spaceLabel: String,
+    ctrlArmed: Boolean,
+    altArmed: Boolean,
     colors: KeyboardColors,
     iconPack: IconPack,
     modifier: Modifier,
@@ -391,6 +500,8 @@ private fun KeyCap(
     val kind = cell.definition.kind()
     val fill = when {
         isPressed -> colors.keyPressed
+        kind == KeyKind.CTRL && ctrlArmed -> colors.accent
+        kind == KeyKind.ALT && altArmed -> colors.accent
         kind == KeyKind.CHARACTER -> colors.key
         else -> colors.functionKey
     }
@@ -427,9 +538,20 @@ private fun KeyCap(
             KeyKind.BACKSPACE -> KeyIcon(KeyboardIcon.BACKSPACE, ink, iconPack)
             KeyKind.ENTER -> KeyIcon(KeyboardIcon.ENTER, ink, iconPack)
             KeyKind.SYMBOLS -> Text(if (symbolsPage) "ABC" else "?123", color = ink, fontSize = 15.sp)
-            KeyKind.SPACE -> Text(BuiltinLayouts.english.bottomRow.spaceLabel, color = ink, fontSize = 14.sp)
+            KeyKind.SPACE -> Text(spaceLabel, color = ink, fontSize = 14.sp)
+            KeyKind.ESC -> FunctionLabel("Esc", ink)
+            KeyKind.TAB -> FunctionLabel("Tab", ink)
+            KeyKind.CTRL -> FunctionLabel("Ctrl", if (ctrlArmed) colors.accentInk.toColor() else ink)
+            KeyKind.ALT -> FunctionLabel("Alt", if (altArmed) colors.accentInk.toColor() else ink)
+            KeyKind.FN -> FunctionLabel("Fn", ink)
+            KeyKind.PALETTE -> FunctionLabel(">_", ink)
         }
     }
+}
+
+@Composable
+private fun FunctionLabel(text: String, ink: Color) {
+    Text(text = text, color = ink, fontSize = 14.sp)
 }
 
 private const val PRESSED_SCALE = 0.96f

@@ -18,10 +18,16 @@ object CommandKeys {
     const val SYMBOLS = "\u0001symbols"
     const val ENTER = "\u0001enter"
     const val SPACE = "\u0001space"
+    const val ESC = "\u0001esc"
+    const val TAB = "\u0001tab"
+    const val CTRL = "\u0001ctrl"
+    const val ALT = "\u0001alt"
+    const val FN = "\u0001fn"
+    const val PALETTE = "\u0001palette"
 }
 
 /** What a key does; derived from its label. */
-enum class KeyKind { CHARACTER, SHIFT, BACKSPACE, SYMBOLS, ENTER, SPACE }
+enum class KeyKind { CHARACTER, SHIFT, BACKSPACE, SYMBOLS, ENTER, SPACE, ESC, TAB, CTRL, ALT, FN, PALETTE }
 
 fun KeyDefinition.kind(): KeyKind = when (main) {
     CommandKeys.SHIFT -> KeyKind.SHIFT
@@ -29,6 +35,12 @@ fun KeyDefinition.kind(): KeyKind = when (main) {
     CommandKeys.SYMBOLS -> KeyKind.SYMBOLS
     CommandKeys.ENTER -> KeyKind.ENTER
     CommandKeys.SPACE -> KeyKind.SPACE
+    CommandKeys.ESC -> KeyKind.ESC
+    CommandKeys.TAB -> KeyKind.TAB
+    CommandKeys.CTRL -> KeyKind.CTRL
+    CommandKeys.ALT -> KeyKind.ALT
+    CommandKeys.FN -> KeyKind.FN
+    CommandKeys.PALETTE -> KeyKind.PALETTE
     else -> KeyKind.CHARACTER
 }
 

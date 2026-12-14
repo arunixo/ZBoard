@@ -70,6 +70,9 @@ object EmojiCatalog {
     /** Every emoji in one flat list. */
     val all: List<MediaItem> = categories.flatMap { it.items }
 
+    /** The catalogue name of one emoji id, or an empty string when unknown. */
+    fun nameOf(id: String): String = NAMES[id].orEmpty()
+
     /** Filters [items] by a spoken name such as "heart"; emoji have no network search. */
     fun search(query: String): List<MediaItem> {
         val needle = query.trim().lowercase()

@@ -1,6 +1,31 @@
 package app.zenithboard.ui.keyboard
 
+import android.view.KeyEvent
+import app.zenithboard.core.layout.OneHandedSide
+import app.zenithboard.core.translate.TranslationResult
 import app.zenithboard.ui.media.MediaItem
+
+/**
+ * The function keys of hacker mode. Most send a hardware keycode through the input
+ * connection (terminals honour those); Ctrl and Alt are sticky modifiers that arm
+ * themselves and apply to the next letter pressed.
+ */
+enum class FunctionKey(val keyCode: Int, val label: String, val sticky: Boolean = false) {
+    ESC(KeyEvent.KEYCODE_ESCAPE, "Esc"),
+    TAB(KeyEvent.KEYCODE_TAB, "Tab"),
+    CTRL(0, "Ctrl", sticky = true),
+    ALT(0, "Alt", sticky = true),
+    FN1(KeyEvent.KEYCODE_F1, "F1"),
+    FN2(KeyEvent.KEYCODE_F2, "F2"),
+    FN3(KeyEvent.KEYCODE_F3, "F3"),
+    FN4(KeyEvent.KEYCODE_F4, "F4"),
+    ;
+
+    companion object {
+        /** The function key whose long-press label is [label], or null. */
+        fun fromLabel(label: String): FunctionKey? = entries.firstOrNull { it.label == label }
+    }
+}
 
 /** What the keyboard asks its host (the input method) to do. */
 sealed interface KeyboardAction {
@@ -43,6 +68,27 @@ sealed interface KeyboardAction {
     data class OpenPanel(val kind: MediaKind) : KeyboardAction
     data object ClosePanel : KeyboardAction
     data class InsertMedia(val item: MediaItem) : KeyboardAction
+
+    /** Press a function key: sticky Ctrl/Alt arm themselves, the rest send a keycode. */
+    data class Function(val key: FunctionKey) : KeyboardAction
+
+    /** Dock the keyboard to one side of the screen (one-handed mode). */
+    data class SetOneHanded(val side: OneHandedSide) : KeyboardAction
+
+    /** Open or close the Command Palette. */
+    data object TogglePalette : KeyboardAction
+
+    /** Run a palette command; [argument] is whatever followed the command word. */
+    data class RunCommand(
+        val id: String,
+        val argument: String,
+    ) : KeyboardAction
+
+    /** The user accepted or dismissed a pending translation; [edited] is what lands. */
+    data class ResolveTranslation(
+        val accepted: Boolean,
+        val edited: String,
+    ) : KeyboardAction
 }
 
 /** The panels that replace the keys while they are open. */
@@ -59,4 +105,17 @@ data class KeyboardUiState(
     val symbolsPage: Boolean = false,
     val voiceListening: Boolean = false,
     val openPanel: MediaKind? = null,
+    /** Hacker mode: a function row above the letters and sticky modifiers. */
+    val hackerMode: Boolean = false,
+    /** One-handed docking; the view shrinks and slides to that side. */
+    val oneHanded: OneHandedSide = OneHandedSide.NONE,
+    /** Sticky modifiers waiting for the next letter (hacker mode). */
+    val ctrlArmed: Boolean = false,
+    val altArmed: Boolean = false,
+    /** The Command Palette replaces the keys while it is open. */
+    val paletteOpen: Boolean = false,
+    /** Context emoji shown in the strip instead of word suggestions. */
+    val reactions: List<String> = emptyList(),
+    /** A transcript awaiting accept/edit (the translation overlay); null shows the keys. */
+    val pendingTranslation: TranslationResult? = null,
 )
