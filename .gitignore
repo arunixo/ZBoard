@@ -1,0 +1,23 @@
+# Gradle / build outputs
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Android
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Crash logs / profiling
+*.hprof
