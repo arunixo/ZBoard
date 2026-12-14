@@ -1,6 +1,7 @@
 package app.zenithboard.engine
 
 import android.content.res.AssetManager
+import java.io.File
 
 /** Supplies the bundled word-frequency list that seeds the dictionary. */
 interface DictionarySource {
@@ -14,6 +15,19 @@ class AssetDictionarySource(private val assets: AssetManager, private val path: 
     override fun words(): List<Pair<String, Int>> =
         assets.open(path).bufferedReader(Charsets.UTF_8).use { reader ->
             reader.lineSequence().mapNotNull(WordListParser::parseLine).toList()
+        }
+}
+
+/** Reads the same format from a file on disk — an installed language pack's word list. */
+class FileDictionarySource(private val file: File) : DictionarySource {
+
+    override fun words(): List<Pair<String, Int>> =
+        if (!file.exists()) {
+            emptyList()
+        } else {
+            file.bufferedReader(Charsets.UTF_8).use { reader ->
+                reader.lineSequence().mapNotNull(WordListParser::parseLine).toList()
+            }
         }
 }
 

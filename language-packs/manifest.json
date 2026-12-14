@@ -1,0 +1,12 @@
+{
+ "packs": [
+  {
+   "id": "bn_bd",
+   "name": "Bengali",
+   "nativeName": "বাংলা",
+   "version": 1,
+   "sha256": "5cf6b6d32eb5a69763ee257bb0164da3395f3066218c2e973771693442e25dda",
+   "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/bn-1.0.0.zip"
+  }
+ ]
+}

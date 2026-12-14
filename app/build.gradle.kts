@@ -89,6 +89,7 @@ dependencies {
     implementation(project(":engine"))
     implementation(project(":voice"))
     implementation(project(":ui"))
+    implementation(project(":packs"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
