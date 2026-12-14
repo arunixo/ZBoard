@@ -57,7 +57,7 @@ class PredictionEngine(
     /** Feeds a finished word plus its predecessor into the session model. */
     fun observeWord(previous: String, word: String) {
         ngrams.observe(previous, word)
-        dictionary.insert(word, TrieDictionary.SESSION_LEARNED_FREQUENCY)
+        dictionary.insertSession(word)
     }
 
     /** Wipes all session learning. Called on field switch and when input hides. */

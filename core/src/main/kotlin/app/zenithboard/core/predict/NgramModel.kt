@@ -74,6 +74,6 @@ class NgramModel {
             "by" to "the", "so" to "much", "so" to "far", "very" to "good",
             "very" to "much", "last" to "night", "next" to "time", "this" to "is",
             "that" to "is", "there" to "is", "there" to "are", "tonight" to "at",
-        ).fold(ArrayList()) { acc, pair -> acc.add(pair); acc }
+        )
     }
 }

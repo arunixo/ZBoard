@@ -80,7 +80,7 @@ object MiniJson {
                 '\r' -> sb.append("\\r")
                 '\t' -> sb.append("\\t")
                 '\b' -> sb.append("\\b")
-                '' -> sb.append("\\f")
+                '\u000C' -> sb.append("\\f")
                 else -> if (c < ' ') sb.append("\\u%04x".format(c.code)) else sb.append(c)
             }
         }
@@ -94,9 +94,7 @@ object MiniJson {
         fun atEnd(): Boolean = pos >= src.length
 
         fun skipWhitespace() {
-            while (pos < src.length && src[pos] == ' ' || pos < src.length && src[pos] == '\t' ||
-                pos < src.length && src[pos] == '\n' || pos < src.length && src[pos] == '\r'
-            ) pos++
+            while (pos < src.length && src[pos] in " \t\n\r") pos++
         }
 
         fun fail(message: String) = JsonParseException(message, pos)
@@ -194,7 +192,7 @@ object MiniJson {
                             '\\' -> sb.append('\\')
                             '/' -> sb.append('/')
                             'b' -> sb.append('\b')
-                            'f' -> sb.append('')
+                            'f' -> sb.append('\u000C')
                             'n' -> sb.append('\n')
                             'r' -> sb.append('\r')
                             't' -> sb.append('\t')

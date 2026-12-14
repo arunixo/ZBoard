@@ -41,24 +41,42 @@ class TrieDictionary {
 
     fun frequencyOf(word: String): Int = findNode(word.trim().lowercase())?.frequency ?: 0
 
-    /** Drops every session-learned word; keeps the bundled corpus intact. */
-    fun clearSession(frequencyThreshold: Int = SESSION_LEARNED_FREQUENCY) {
-        pruneSession(root, frequencyThreshold)
+    /**
+     * Inserts a word learned during the current session. Session words are tagged
+     * explicitly so [clearSession] can drop them without touching the bundled corpus.
+     */
+    fun insertSession(word: String) {
+        val normalized = word.trim().lowercase()
+        if (normalized.isEmpty()) return
+        insert(normalized, SESSION_LEARNED_FREQUENCY)
+        sessionWords.add(normalized)
     }
 
-    private fun pruneSession(node: Node, threshold: Int) {
-        val iterator = node.children.entries.iterator()
-        while (iterator.hasNext()) {
-            val child = iterator.next().value
-            pruneSession(child, threshold)
-            if (child.children.isEmpty() && child.frequency in 1 until threshold) {
-                iterator.remove()
-            } else if (child.frequency in 1 until threshold) {
-                child.frequency = 0
-            }
-        }
-        if (node.frequency in 1 until threshold) node.frequency = 0
+    /** Removes every session-learned word; keeps the bundled corpus intact. */
+    fun clearSession() {
+        for (word in sessionWords) remove(word)
+        sessionWords.clear()
     }
+
+    private fun remove(word: String) {
+        if (word.isEmpty()) return
+        val path = ArrayList<Node>(word.length)
+        var node: Node = root
+        for (c in word) {
+            node = node.children[c] ?: return
+            path.add(node)
+        }
+        if (!path.last().isWord) return
+        path.last().frequency = 0
+        wordCount--
+        for (i in path.indices.reversed()) {
+            val current = path[i]
+            if (i == 0 || current.children.isNotEmpty() || current.isWord) break
+            path[i - 1].children.remove(word[i])
+        }
+    }
+
+    private val sessionWords = HashSet<String>()
 
     /**
      * All words starting with [prefix], best frequency first.
@@ -73,6 +91,13 @@ class TrieDictionary {
         val collected = ArrayList<WordCandidate>()
         collectWords(start, StringBuilder(normalized), maxCollect, collected)
         return collected.sortedByDescending { it.frequency }.take(limit)
+    }
+
+    /** Snapshot of every stored word with its frequency (used by the gesture decoder). */
+    fun allWords(): List<WordCandidate> {
+        val out = ArrayList<WordCandidate>(wordCount)
+        collectWords(root, StringBuilder(), Int.MAX_VALUE, out)
+        return out
     }
 
     private fun collectWords(node: Node, prefix: StringBuilder, remaining: Int, out: ArrayList<WordCandidate>) {
