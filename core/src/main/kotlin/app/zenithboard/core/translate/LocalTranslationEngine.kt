@@ -16,6 +16,7 @@ class LocalTranslationEngine : TranslationEngine {
         text: String,
         sourceLanguage: String?,
         targetLanguage: String,
+        fieldIncognito: Boolean,
     ): TranslationResult? {
         val source = sourceLanguage ?: ScriptDetector.detect(text)
         if (source == targetLanguage) return null

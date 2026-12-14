@@ -11,3 +11,13 @@ annotation class OnDeviceSpeech
 @Qualifier
 @Retention(AnnotationRetention.RUNTIME)
 annotation class CloudSpeech
+
+/** The offline translation engine: the built-in phrase table, no network. */
+@Qualifier
+@Retention(AnnotationRetention.RUNTIME)
+annotation class LocalTranslate
+
+/** The cloud translation engine: the user's own key and endpoint. */
+@Qualifier
+@Retention(AnnotationRetention.RUNTIME)
+annotation class CloudTranslate

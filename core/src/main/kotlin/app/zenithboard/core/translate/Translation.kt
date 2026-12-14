@@ -25,13 +25,16 @@ interface TranslationEngine {
 
     /**
      * Translates [text] towards [targetLanguage]. When [sourceLanguage] is null the
-     * engine detects the script itself. Returns null when this engine cannot translate
-     * the text (same language, no coverage), so the caller can try the next engine.
+     * engine detects the script itself. [fieldIncognito] is the privacy state of the
+     * field being typed into; a cloud engine consults the network policy with it, an
+     * offline engine ignores it. Returns null when this engine cannot translate the
+     * text (same language, no coverage), so the caller can try the next engine.
      */
     suspend fun translate(
         text: String,
         sourceLanguage: String?,
         targetLanguage: String,
+        fieldIncognito: Boolean = false,
     ): TranslationResult?
 }
 

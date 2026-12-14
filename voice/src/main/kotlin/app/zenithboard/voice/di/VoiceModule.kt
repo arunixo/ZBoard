@@ -2,11 +2,16 @@ package app.zenithboard.voice.di
 
 import android.content.Context
 import app.zenithboard.core.di.IoDispatcher
+import app.zenithboard.core.translate.LocalTranslationEngine
+import app.zenithboard.core.translate.TranslationEngine
 import app.zenithboard.settings.HttpClientProvider
 import app.zenithboard.settings.SettingsRepository
 import app.zenithboard.voice.AudioCapture
+import app.zenithboard.voice.ApiTranslationEngine
 import app.zenithboard.voice.CloudSpeech
 import app.zenithboard.voice.CloudSpeechEngine
+import app.zenithboard.voice.CloudTranslate
+import app.zenithboard.voice.LocalTranslate
 import app.zenithboard.voice.OnDeviceSpeech
 import app.zenithboard.voice.SpeechEngine
 import app.zenithboard.voice.SystemSpeechEngine
@@ -19,7 +24,7 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineDispatcher
 import javax.inject.Singleton
 
-/** Wires the two speech engines behind their qualifiers. */
+/** Wires the two speech engines and the two translation engines behind their qualifiers. */
 @Module
 @InstallIn(SingletonComponent::class)
 object VoiceModule {
@@ -46,4 +51,18 @@ object VoiceModule {
         recorder: VoiceRecorder,
         @IoDispatcher io: CoroutineDispatcher,
     ): SpeechEngine = CloudSpeechEngine(http, settings, recorder, io)
+
+    @Provides
+    @Singleton
+    @LocalTranslate
+    fun provideLocalTranslator(): TranslationEngine = LocalTranslationEngine()
+
+    @Provides
+    @Singleton
+    @CloudTranslate
+    fun provideCloudTranslator(
+        http: HttpClientProvider,
+        settings: SettingsRepository,
+        @IoDispatcher io: CoroutineDispatcher,
+    ): TranslationEngine = ApiTranslationEngine(http, settings, io)
 }
