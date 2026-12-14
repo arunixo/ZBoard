@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Adaptive launcher icon: the artwork is a full-bleed raster (ic_launcher_foreground); the
-     monochrome mark stays a vector for Android's themed icons. No lettering in the art. -->
+<!-- Launcher icon variant "comet", selectable through the in-app icon picker. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/ic_launcher_background" />
-    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <background android:drawable="@drawable/ic_launcher_bg_comet" />
+    <foreground android:drawable="@drawable/ic_launcher_fg_comet" />
     <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
 </adaptive-icon>

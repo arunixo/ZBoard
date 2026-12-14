@@ -1,27 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Aurora glide: three glass keys under two flowing light ribbons. -->
+<!-- Foreground layer of the "aurora" launcher variant: one hero keycap with its mark. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#E6FFFFFF"
-        android:pathData="M36,40 h16 a4,4 0 0 1 4,4 v16 a4,4 0 0 1 -4,4 h-16 a4,4 0 0 1 -4,-4 v-16 a4,4 0 0 1 4,-4 z" />
-    <path
-        android:fillColor="#B3FFFFFF"
-        android:pathData="M58,46 h16 a4,4 0 0 1 4,4 v16 a4,4 0 0 1 -4,4 h-16 a4,4 0 0 1 -4,-4 v-16 a4,4 0 0 1 4,-4 z" />
-    <path
-        android:fillColor="#80FFFFFF"
-        android:pathData="M44,62 h16 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-16 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 z" />
-    <path
-        android:strokeColor="#FF5EEAD4"
-        android:strokeWidth="6"
-        android:strokeLineCap="round"
-        android:pathData="M22,72 C40,54 68,54 86,72" />
-    <path
-        android:strokeColor="#FFA78BFA"
-        android:strokeWidth="5"
-        android:strokeLineCap="round"
-        android:pathData="M24,80 C42,64 66,64 84,80" />
+    <path android:pathData="M54,63 m-27,0 a27,27 0 1 0 54,0 a27,27 0 1 0 -54,0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="54"
+                android:centerY="63"
+                android:gradientRadius="27.0"
+                android:startColor="#4D000000"
+                android:endColor="#00000000" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M43,28 h22 a13,13 0 0 1 13,13 v22 a13,13 0 0 1 -13,13 h-22 a13,13 0 0 1 -13,-13 v-22 a13,13 0 0 1 13,-13 z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54"
+                android:startY="30"
+                android:endX="54"
+                android:endY="74"
+                android:startColor="#22D3EE"
+                android:endColor="#0E7490" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M43,28 h22 a13,13 0 0 1 13,13 v10 h-48 v-10 a13,13 0 0 1 13,-13 z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54"
+                android:startY="30"
+                android:endX="54"
+                android:endY="46"
+                android:startColor="#1AFFFFFF"
+                android:endColor="#00FFFFFF" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M43,28 h22 a13,13 0 0 1 13,13 v22 a13,13 0 0 1 -13,13 h-22 a13,13 0 0 1 -13,-13 v-22 a13,13 0 0 1 13,-13 z" android:strokeColor="#FFFFFF" android:strokeAlpha="0.22" android:strokeWidth="1.4" android:fillColor="#00000000" />
+    <path android:pathData="M38,47 C46,41 62,41 70,47" android:strokeColor="#FFFFFF" android:strokeAlpha="0.85" android:strokeWidth="4.0" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M36,55 C46,49 62,49 72,55" android:strokeColor="#FFFFFF" android:strokeAlpha="1.0" android:strokeWidth="5.0" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:pathData="M40,63 C48,57 60,57 68,63" android:strokeColor="#FFFFFF" android:strokeAlpha="0.8" android:strokeWidth="4.0" android:strokeLineCap="round" android:fillColor="#00000000" />
 </vector>
