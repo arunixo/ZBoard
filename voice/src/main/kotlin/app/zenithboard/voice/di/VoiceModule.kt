@@ -6,8 +6,8 @@ import app.zenithboard.core.translate.LocalTranslationEngine
 import app.zenithboard.core.translate.TranslationEngine
 import app.zenithboard.settings.HttpClientProvider
 import app.zenithboard.settings.SettingsRepository
-import app.zenithboard.voice.AudioCapture
 import app.zenithboard.voice.ApiTranslationEngine
+import app.zenithboard.voice.AudioCapture
 import app.zenithboard.voice.CloudSpeech
 import app.zenithboard.voice.CloudSpeechEngine
 import app.zenithboard.voice.CloudTranslate

@@ -11,12 +11,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -510,7 +510,6 @@ private fun KeyCap(
         animationSpec = tween(PRESS_ANIMATION_MILLIS),
         label = "keyPress",
     )
-    val ink = colors.keyText.toColor()
     Column(
         modifier = modifier
             .graphicsLayer {
@@ -522,30 +521,47 @@ private fun KeyCap(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        when (kind) {
-            KeyKind.CHARACTER -> Text(
-                text = if (shiftOn) cell.definition.shift ?: cell.definition.main.uppercase() else cell.definition.main,
-                color = ink,
-                fontSize = 22.sp,
-            )
+        KeyCapContent(cell, kind, shiftOn, symbolsPage, spaceLabel, ctrlArmed, altArmed, colors, iconPack)
+    }
+}
 
-            KeyKind.SHIFT -> KeyIcon(
-                icon = if (shiftOn) KeyboardIcon.SHIFT_ON else KeyboardIcon.SHIFT,
-                tint = if (shiftOn) colors.accent.toColor() else ink,
-                iconPack = iconPack,
-            )
+/** The ink of one key, by kind. */
+@Composable
+private fun KeyCapContent(
+    cell: KeyCell,
+    kind: KeyKind,
+    shiftOn: Boolean,
+    symbolsPage: Boolean,
+    spaceLabel: String,
+    ctrlArmed: Boolean,
+    altArmed: Boolean,
+    colors: KeyboardColors,
+    iconPack: IconPack,
+) {
+    val ink = colors.keyText.toColor()
+    when (kind) {
+        KeyKind.CHARACTER -> Text(
+            text = if (shiftOn) cell.definition.shift ?: cell.definition.main.uppercase() else cell.definition.main,
+            color = ink,
+            fontSize = 22.sp,
+        )
 
-            KeyKind.BACKSPACE -> KeyIcon(KeyboardIcon.BACKSPACE, ink, iconPack)
-            KeyKind.ENTER -> KeyIcon(KeyboardIcon.ENTER, ink, iconPack)
-            KeyKind.SYMBOLS -> Text(if (symbolsPage) "ABC" else "?123", color = ink, fontSize = 15.sp)
-            KeyKind.SPACE -> Text(spaceLabel, color = ink, fontSize = 14.sp)
-            KeyKind.ESC -> FunctionLabel("Esc", ink)
-            KeyKind.TAB -> FunctionLabel("Tab", ink)
-            KeyKind.CTRL -> FunctionLabel("Ctrl", if (ctrlArmed) colors.accentInk.toColor() else ink)
-            KeyKind.ALT -> FunctionLabel("Alt", if (altArmed) colors.accentInk.toColor() else ink)
-            KeyKind.FN -> FunctionLabel("Fn", ink)
-            KeyKind.PALETTE -> FunctionLabel(">_", ink)
-        }
+        KeyKind.SHIFT -> KeyIcon(
+            icon = if (shiftOn) KeyboardIcon.SHIFT_ON else KeyboardIcon.SHIFT,
+            tint = if (shiftOn) colors.accent.toColor() else ink,
+            iconPack = iconPack,
+        )
+
+        KeyKind.BACKSPACE -> KeyIcon(KeyboardIcon.BACKSPACE, ink, iconPack)
+        KeyKind.ENTER -> KeyIcon(KeyboardIcon.ENTER, ink, iconPack)
+        KeyKind.SYMBOLS -> Text(if (symbolsPage) "ABC" else "?123", color = ink, fontSize = 15.sp)
+        KeyKind.SPACE -> Text(spaceLabel, color = ink, fontSize = 14.sp)
+        KeyKind.ESC -> FunctionLabel("Esc", ink)
+        KeyKind.TAB -> FunctionLabel("Tab", ink)
+        KeyKind.CTRL -> FunctionLabel("Ctrl", if (ctrlArmed) colors.accentInk.toColor() else ink)
+        KeyKind.ALT -> FunctionLabel("Alt", if (altArmed) colors.accentInk.toColor() else ink)
+        KeyKind.FN -> FunctionLabel("Fn", ink)
+        KeyKind.PALETTE -> FunctionLabel(">_", ink)
     }
 }
 

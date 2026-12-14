@@ -74,11 +74,13 @@ fun CommandPalette(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column {
-                        Text(
-                            text = if (command.takesArgument) "${command.invocation} <${command.label.lowercase()}>" else command.invocation,
-                            color = colors.panelText.toColor(),
-                            fontSize = 15.sp,
-                        )
+                        val shown =
+                            if (command.takesArgument) {
+                                "${command.invocation} <${command.label.lowercase()}>"
+                            } else {
+                                command.invocation
+                            }
+                        Text(text = shown, color = colors.panelText.toColor(), fontSize = 15.sp)
                         Text(text = command.hint, color = colors.panelText.toColor(), fontSize = 11.sp)
                     }
                     Text(text = command.label, color = colors.accent.toColor(), fontSize = 13.sp)

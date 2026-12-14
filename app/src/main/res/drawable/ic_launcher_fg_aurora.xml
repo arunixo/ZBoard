@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Aurora glide: three glass keys under two flowing light ribbons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#E6FFFFFF"
+        android:pathData="M36,40 h16 a4,4 0 0 1 4,4 v16 a4,4 0 0 1 -4,4 h-16 a4,4 0 0 1 -4,-4 v-16 a4,4 0 0 1 4,-4 z" />
+    <path
+        android:fillColor="#B3FFFFFF"
+        android:pathData="M58,46 h16 a4,4 0 0 1 4,4 v16 a4,4 0 0 1 -4,4 h-16 a4,4 0 0 1 -4,-4 v-16 a4,4 0 0 1 4,-4 z" />
+    <path
+        android:fillColor="#80FFFFFF"
+        android:pathData="M44,62 h16 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-16 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 z" />
+    <path
+        android:strokeColor="#FF5EEAD4"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:pathData="M22,72 C40,54 68,54 86,72" />
+    <path
+        android:strokeColor="#FFA78BFA"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M24,80 C42,64 66,64 84,80" />
+</vector>

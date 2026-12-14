@@ -77,7 +77,12 @@ class ApiTranslationEngine(
                         JsonValue.Arr(
                             listOf(
                                 JsonValue.Obj(mapOf("role" to JsonValue.Str("system"), "content" to JsonValue.Str(SYSTEM_PROMPT))),
-                                JsonValue.Obj(mapOf("role" to JsonValue.Str("user"), "content" to JsonValue.Str(userPrompt(text, source, targetLanguage)))),
+                                JsonValue.Obj(
+                                    mapOf(
+                                        "role" to JsonValue.Str("user"),
+                                        "content" to JsonValue.Str(userPrompt(text, source, targetLanguage)),
+                                    ),
+                                ),
                             ),
                         ),
                 ),

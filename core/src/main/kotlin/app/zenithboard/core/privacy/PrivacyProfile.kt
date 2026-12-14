@@ -53,6 +53,12 @@ class PrivacyProfileMatcher(overrides: Map<String, PrivacyProfile> = emptyMap())
         if (profile == null) userOverrides.remove(id) else userOverrides[id] = profile
     }
 
+    /** Replaces the whole user override table; used when imported settings arrive. */
+    fun setOverrides(overrides: Map<String, PrivacyProfile>) {
+        userOverrides.clear()
+        userOverrides.putAll(overrides.entries.associate { it.key.lowercase() to it.value })
+    }
+
     /** The user's overrides, for display and for export. */
     fun overrides(): Map<String, PrivacyProfile> = userOverrides.toMap()
 
@@ -79,15 +85,15 @@ class PrivacyProfileMatcher(overrides: Map<String, PrivacyProfile> = emptyMap())
         // Package ids of end-to-end encrypted messengers and secure mail clients.
         private val CURATED: Map<String, PrivacyProfile> =
             mapOf(
-                "org.thoughtcrime.securesms" to PrivacyProfile.SECRET_CHAT, // Signal
-                "com.whatsapp" to PrivacyProfile.SECRET_CHAT, // WhatsApp
-                "org.briarproject.briar.android" to PrivacyProfile.SECRET_CHAT, // Briar
-                "network.loki.messenger" to PrivacyProfile.SECRET_CHAT, // Session
-                "chat.simplex.app" to PrivacyProfile.SECRET_CHAT, // SimpleX
-                "ch.threema.app" to PrivacyProfile.SECRET_CHAT, // Threema
-                "com.fsck.k9" to PrivacyProfile.SECRET_CHAT, // K-9 Mail
-                "ch.protonmail.android" to PrivacyProfile.SECRET_CHAT, // Proton Mail
-                "de.tutao.tutanota" to PrivacyProfile.SECRET_CHAT, // Tuta
+                "org.thoughtcrime.securesms" to PrivacyProfile.SECRET_CHAT,
+                "com.whatsapp" to PrivacyProfile.SECRET_CHAT,
+                "org.briarproject.briar.android" to PrivacyProfile.SECRET_CHAT,
+                "network.loki.messenger" to PrivacyProfile.SECRET_CHAT,
+                "chat.simplex.app" to PrivacyProfile.SECRET_CHAT,
+                "ch.threema.app" to PrivacyProfile.SECRET_CHAT,
+                "com.fsck.k9" to PrivacyProfile.SECRET_CHAT,
+                "ch.protonmail.android" to PrivacyProfile.SECRET_CHAT,
+                "de.tutao.tutanota" to PrivacyProfile.SECRET_CHAT,
             )
 
         // Package-name markers that reliably mean money is being moved.

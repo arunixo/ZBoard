@@ -1,14 +1,19 @@
 package app.zenithboard.ime
 
+import android.view.KeyEvent
+import app.zenithboard.core.layout.OneHandedSide
 import app.zenithboard.core.privacy.AnalyticsDimension
 import app.zenithboard.core.privacy.AnalyticsEvent
 import app.zenithboard.core.privacy.AnalyticsGate
 import app.zenithboard.core.text.TextRules
+import app.zenithboard.core.translate.TranslationResult
 import app.zenithboard.engine.FieldContext
 import app.zenithboard.engine.Suggestion
 import app.zenithboard.engine.SuggestionKind
+import app.zenithboard.ui.keyboard.FunctionKey
 import app.zenithboard.ui.keyboard.KeyboardAction
 import app.zenithboard.ui.keyboard.KeyboardUiState
+import app.zenithboard.ui.media.EmojiSuggester
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,6 +75,14 @@ class KeyboardController(
     private var manualShift = false
     private var autoShift = false
 
+    /** Layout-affecting settings, kept so a fresh field binds with them intact. */
+    private var developerMode = false
+    private var oneHandedSide = OneHandedSide.NONE
+
+    /** Hacker mode's sticky modifiers, waiting for the next letter. */
+    private var ctrlArmed = false
+    private var altArmed = false
+
     /** Letters typed since the last word boundary; empty once a space or punctuation was typed. */
     private var pendingWord = StringBuilder()
     private var previousWord: String? = null
@@ -78,6 +91,27 @@ class KeyboardController(
     /** Set by the input method so the controller can start and stop a voice session. */
     var onVoiceToggle: (() -> Unit)? = null
 
+    /** Runs a palette command; false keeps the palette open (the device refused). */
+    var onCommand: ((id: String, argument: String) -> Boolean)? = null
+
+    /** Persists a one-handed change made from the dock strip. */
+    var onOneHandedChange: ((OneHandedSide) -> Unit)? = null
+
+    /** Applies the layout-affecting settings; safe to call whenever settings change. */
+    fun setUiConfiguration(
+        developerMode: Boolean,
+        oneHanded: OneHandedSide,
+    ) {
+        this.developerMode = developerMode
+        this.oneHandedSide = oneHanded
+        _state.update { it.copy(hackerMode = developerMode, oneHanded = oneHanded) }
+    }
+
+    /** Offers a transcript translation to the overlay (or clears it). */
+    fun setPendingTranslation(result: TranslationResult?) {
+        _state.update { if (it.pendingTranslation == result) it else it.copy(pendingTranslation = result) }
+    }
+
     /** Prepares the controller for a new field. [context] comes from the editor's flags. */
     fun bind(context: FieldContext) {
         fieldContext = context
@@ -85,7 +119,7 @@ class KeyboardController(
         pendingWord.setLength(0)
         previousWord = wordBeforeCursor()
         refreshShift()
-        _state.value = KeyboardUiState(shiftOn = autoShift)
+        _state.value = KeyboardUiState(shiftOn = autoShift, hackerMode = developerMode, oneHanded = oneHandedSide)
         refreshSuggestions()
     }
 
@@ -97,7 +131,11 @@ class KeyboardController(
         pendingWord.setLength(0)
         previousWord = null
         onVoiceToggle = null
-        _state.value = KeyboardUiState()
+        onCommand = null
+        onOneHandedChange = null
+        ctrlArmed = false
+        altArmed = false
+        _state.value = KeyboardUiState(hackerMode = developerMode, oneHanded = oneHandedSide)
     }
 
     /** The word before the cursor, the left half of the next pair the engine could learn. Not read in a private field. */
@@ -136,6 +174,20 @@ class KeyboardController(
             is KeyboardAction.OpenPanel -> _state.update { it.copy(openPanel = action.kind) }
             KeyboardAction.ClosePanel -> _state.update { it.copy(openPanel = null) }
             is KeyboardAction.InsertMedia -> insertMedia(action.item.title, action.item.fullUrl)
+            is KeyboardAction.Function -> handleFunction(action.key)
+            is KeyboardAction.SetOneHanded -> {
+                onOneHandedChange?.invoke(action.side)
+                _state.update { it.copy(oneHanded = action.side) }
+            }
+
+            KeyboardAction.TogglePalette -> _state.update { it.copy(paletteOpen = !it.paletteOpen) }
+            is KeyboardAction.RunCommand -> {
+                if (onCommand?.invoke(action.id, action.argument) == true) {
+                    _state.update { it.copy(paletteOpen = false) }
+                }
+            }
+
+            is KeyboardAction.ResolveTranslation -> resolveTranslation(action.accepted, action.edited)
         }
     }
 
@@ -163,6 +215,46 @@ class KeyboardController(
         _state.update { it.copy(voiceListening = active) }
     }
 
+    /** Lands the accepted translation (or just closes the overlay) and ends the flow. */
+    private fun resolveTranslation(
+        accepted: Boolean,
+        edited: String,
+    ) {
+        if (accepted && edited.isNotBlank()) commitWholeText(edited)
+        setPendingTranslation(null)
+    }
+
+    /** Hacker mode: sticky Ctrl/Alt arm themselves; the rest send hardware keycodes. */
+    private fun handleFunction(key: FunctionKey) {
+        if (key.sticky) {
+            when (key) {
+                FunctionKey.CTRL -> ctrlArmed = !ctrlArmed
+                FunctionKey.ALT -> altArmed = !altArmed
+                else -> Unit
+            }
+            publishModifiers()
+            return
+        }
+        editor.sendKey(key.keyCode, metaState())
+        disarmModifiers()
+    }
+
+    private fun metaState(): Int =
+        (if (ctrlArmed) KeyEvent.META_CTRL_ON else 0) or (if (altArmed) KeyEvent.META_ALT_ON else 0)
+
+    private fun disarmModifiers() {
+        if (!ctrlArmed && !altArmed) return
+        ctrlArmed = false
+        altArmed = false
+        publishModifiers()
+    }
+
+    private fun publishModifiers() {
+        _state.update {
+            if (it.ctrlArmed == ctrlArmed && it.altArmed == altArmed) it else it.copy(ctrlArmed = ctrlArmed, altArmed = altArmed)
+        }
+    }
+
     private fun type(text: String) {
         when {
             text == " " -> {
@@ -178,9 +270,16 @@ class KeyboardController(
             }
 
             text.length == 1 && text[0].isLetter() -> {
-                editor.commit(text)
-                pendingWord.append(text)
-                manualShift = false
+                if (ctrlArmed || altArmed) {
+                    // A sticky modifier is armed: the letter becomes a hardware key combo
+                    // (terminals and editors that handle Ctrl+C etc.), not typed text.
+                    KeycodeMap.forCharacter(text[0])?.let { editor.sendKey(it, metaState()) }
+                    disarmModifiers()
+                } else {
+                    editor.commit(text)
+                    pendingWord.append(text)
+                    manualShift = false
+                }
             }
 
             else -> {
@@ -315,9 +414,9 @@ class KeyboardController(
         suggestionsJob?.cancel()
         val learning = fieldContext.learningAllowed
         if (fieldContext.password) {
-            // A password is never completed, corrected or predicted: the engine is not asked at all.
+            // A password is never completed, corrected, predicted or reacted to.
             suggestionsJob = null
-            publishSuggestions(emptyList())
+            publishTypingState(emptyList(), emptyList())
             return
         }
         suggestionsJob =
@@ -338,15 +437,20 @@ class KeyboardController(
                             }
                         }
                     }
-                publishSuggestions(shown)
+                publishTypingState(shown, EmojiSuggester.suggest(before))
                 if (shown.isNotEmpty()) {
                     analytics.track(AnalyticsEvent.SUGGESTION_SHOWN, mapOf(AnalyticsDimension.COUNT to shown.size.toLong()))
                 }
             }
     }
 
-    private fun publishSuggestions(shown: List<String>) {
-        _state.update { if (it.suggestions == shown) it else it.copy(suggestions = shown) }
+    private fun publishTypingState(
+        shown: List<String>,
+        reactions: List<String>,
+    ) {
+        _state.update {
+            if (it.suggestions == shown && it.reactions == reactions) it else it.copy(suggestions = shown, reactions = reactions)
+        }
     }
 
     private companion object {

@@ -17,4 +17,17 @@
     <string name="setup_open_app_settings">ZenithBoard settings</string>
     <string name="setup_try_field_label">Try the keyboard here</string>
     <string name="setup_try_field_hint">Tap here, then type, swipe or use the microphone</string>
+
+    <!-- v2 extras -->
+    <string name="setup_language_store">Language store</string>
+    <string name="setup_health_title">Keyboard health</string>
+    <string name="setup_health_run">Run health check</string>
+    <string name="setup_update_title">Updates</string>
+    <string name="setup_update_check">Check for updates</string>
+    <string name="setup_migration_title">Bring your settings</string>
+    <string name="setup_migration_export">Export settings</string>
+    <string name="setup_migration_import">Import settings</string>
+    <string name="setup_migration_dictionary">Import personal dictionary</string>
+    <string name="setup_migration_table_title">Where familiar behaviours live</string>
+    <string name="setup_icon_title">Launcher icon</string>
 </resources>

@@ -1,5 +1,6 @@
 package app.zenithboard.ime
 
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -63,6 +64,18 @@ class InputConnectionEditor(
         connection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
         connection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
     }
+
+    override fun sendKey(keyCode: Int, metaState: Int): Boolean {
+        val open = connection ?: return false
+        val time = SystemClock.uptimeMillis()
+        open.sendKeyEvent(KeyEvent(time, time, KeyEvent.ACTION_DOWN, keyCode, 0, metaState))
+        open.sendKeyEvent(KeyEvent(time + 1, time + 1, KeyEvent.ACTION_UP, keyCode, 0, metaState))
+        return true
+    }
+
+    override fun contextMenuAction(action: Int): Boolean = connection?.performContextMenuAction(action) ?: false
+
+    override fun selectedText(): String? = runCatching { connection?.getSelectedText(0)?.toString() }.getOrNull()
 }
 
 /** Engine adapter: the controller speaks in words, the engine in its own suggestion types. */

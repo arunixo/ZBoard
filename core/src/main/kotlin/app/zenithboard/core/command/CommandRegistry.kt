@@ -66,7 +66,7 @@ object BuiltinCommands {
             KeyboardCommand("copy", "Copy", "Copies the current selection"),
             KeyboardCommand("paste", "Paste", "Pastes the clipboard into the field"),
             KeyboardCommand("selectall", "Select all", "Selects everything in the field"),
-            KeyboardCommand("translate", "Translate", "Opens the translation overlay"),
+            KeyboardCommand("translate", "Translate", "Dictate in either language; the overlay shows both texts"),
             KeyboardCommand("voice", "Voice typing", "Starts a dictation session"),
             KeyboardCommand("screenshot", "Screenshot", "Best-effort capture where the device supports it"),
             KeyboardCommand("open", "Open app", "Launches an installed app by package name", takesArgument = true),

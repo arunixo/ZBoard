@@ -5,5 +5,4 @@ enum class OneHandedSide {
     NONE,
     LEFT,
     RIGHT,
-    ;
 }

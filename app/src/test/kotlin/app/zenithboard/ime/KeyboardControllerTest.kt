@@ -323,6 +323,7 @@ private class FakeEditor(before: String = "") : TextEditor {
     var before: String = before
     var actions = 0
     var cursorMoves = 0
+    val sentKeys = mutableListOf<Pair<Int, Int>>()
 
     override fun textBeforeCursor(maxChars: Int): String? = before.takeLast(maxChars)
 
@@ -350,6 +351,15 @@ private class FakeEditor(before: String = "") : TextEditor {
     override fun performEditorAction() {
         actions++
     }
+
+    override fun sendKey(keyCode: Int, metaState: Int): Boolean {
+        sentKeys += keyCode to metaState
+        return true
+    }
+
+    override fun contextMenuAction(action: Int): Boolean = true
+
+    override fun selectedText(): String? = null
 }
 
 private class FakeSuggestions : SuggestionSource {

@@ -18,7 +18,6 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -98,8 +97,10 @@ class LanguagePackManagerTest {
         repo.setLanguagePackCdnUrl("https://cdn.example")
         val http = CannedHttp(repo)
         val zipUrl = "https://cdn.example/bn.zip"
-        http.byteResponses["https://cdn.example/manifest.json"] =
-            """{"packs":[{"id":"bn_bd","name":"Bengali","nativeName":"bn","version":1,"sha256":"${PackDigest.sha256Hex(packZip())}","url":"$zipUrl"}]}""".toByteArray()
+        val manifest =
+            """{"packs":[{"id":"bn_bd","name":"Bengali","nativeName":"bn","version":1,
+                "sha256":"${PackDigest.sha256Hex(packZip())}","url":"$zipUrl"}]}""".toByteArray()
+        http.byteResponses["https://cdn.example/manifest.json"] = manifest
         http.byteResponses[zipUrl] = packZip()
         val manager = manager(http, repo, packsDir)
 

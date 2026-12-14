@@ -36,11 +36,14 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import app.zenithboard.core.command.CommandRegistry
 import app.zenithboard.core.di.ApplicationScope
+import app.zenithboard.core.layout.LanguagePack
 import app.zenithboard.engine.PredictiveEngine
 import app.zenithboard.settings.SettingsRepository
 import app.zenithboard.settings.UserSettings
 import app.zenithboard.ui.icons.IconPacks
+import app.zenithboard.ui.keyboard.BuiltinLayouts
 import app.zenithboard.ui.keyboard.KeyboardAction
 import app.zenithboard.ui.keyboard.KeyboardUiState
 import app.zenithboard.ui.keyboard.KeyboardView
@@ -51,6 +54,7 @@ import app.zenithboard.ui.theme.toColor
 import app.zenithboard.voice.VoiceInputManager
 import app.zenithboard.voice.VoiceOverlay
 import app.zenithboard.voice.VoiceState
+import app.zenithboard.voice.VoiceTranslationCoordinator
 import app.zenithboard.voice.failureMessage
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -126,16 +130,29 @@ class ZenithImeService : InputMethodService() {
 
     @Inject lateinit var engine: PredictiveEngine
 
+    @Inject lateinit var detector: ContextDetector
+
+    @Inject lateinit var coordinator: VoiceTranslationCoordinator
+
+    @Inject lateinit var packInstaller: PackInstaller
+
     @Inject @ApplicationScope
     lateinit var applicationScope: CoroutineScope
 
+    private val commandRegistry = CommandRegistry()
+    private var currentEditor: TextEditor? = null
+    private var translateNextVoice = false
     private var controller by mutableStateOf<KeyboardController?>(null)
     private var viewOwner: InputViewLifecycleOwner? = null
 
     override fun onCreate() {
         super.onCreate()
-        // Load the dictionary before the first keystroke instead of during it.
-        applicationScope.launch { engine.warmUp() }
+        // Load the dictionaries (bundled, packs, imported) before the first keystroke
+        // instead of during it.
+        applicationScope.launch {
+            engine.warmUp()
+            packInstaller.warmUp()
+        }
     }
 
     override fun onCreateInputView(): View {
@@ -153,11 +170,17 @@ class ZenithImeService : InputMethodService() {
     ) {
         super.onStartInput(info, restarting)
         controller?.unbind()
-        val privateField = info?.imeOptions?.and(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
-        val flags = info?.let { FieldFlags.from(it.inputType, privateField) } ?: FieldFlags(incognito = false, password = false)
+        // The editor's hints and the owning app's privacy profile merge here, once,
+        // before anything can be typed into the field.
+        val field = detector.detect(info)
+        val editor = InputConnectionEditor(currentInputConnection, info)
+        currentEditor = editor
         controller =
-            controllerFactory.create(InputConnectionEditor(currentInputConnection, info), flags.toContext())
-                .also { it.onVoiceToggle = { toggleVoice() } }
+            controllerFactory.create(editor, field.context).also { created ->
+                created.onVoiceToggle = { toggleVoice() }
+                created.onCommand = { id, argument -> runCommand(id, argument) }
+                created.onOneHandedChange = { side -> applicationScope.launch { settings.setOneHanded(side) } }
+            }
     }
 
     override fun onFinishInput() {
@@ -197,6 +220,32 @@ class ZenithImeService : InputMethodService() {
         if (voice.isActive) voice.stop() else voice.start(controller?.fieldIncognito ?: false)
     }
 
+    /** Runs a palette command against the live field; false keeps the palette open. */
+    private fun runCommand(
+        id: String,
+        argument: String,
+    ): Boolean {
+        val command = commandRegistry.command(id) ?: return false
+        val editor = currentEditor ?: return false
+        val executor =
+            CommandExecutor(
+                editor,
+                this,
+                object : CommandExecutor.Hooks {
+                    override fun openTranslation() {
+                        // Dictation follows, and its transcript goes through translation.
+                        translateNextVoice = true
+                        toggleVoice()
+                    }
+
+                    override fun toggleVoice() {
+                        this@ZenithImeService.toggleVoice()
+                    }
+                },
+            )
+        return executor.run(command, argument)
+    }
+
     @Composable
     private fun KeyboardContent() {
         val current = controller
@@ -206,6 +255,19 @@ class ZenithImeService : InputMethodService() {
         val keyboard = current?.state?.collectAsState()?.value ?: KeyboardUiState()
         val voiceState by voice.state.collectAsState()
         val level by voice.level.collectAsState()
+        val pack by produceState<LanguagePack?>(initialValue = null, userSettings.activeLanguagePackId) {
+            value = packInstaller.activePack()
+        }
+
+        LaunchedEffect(current, userSettings.developerMode, userSettings.oneHanded) {
+            current?.setUiConfiguration(userSettings.developerMode, userSettings.oneHanded)
+        }
+
+        // The overlay's lifecycle lives here: when the controller drops the pending
+        // translation (committed or dismissed), the coordinator is told to forget it too.
+        LaunchedEffect(current) {
+            current?.state?.collect { if (it.pendingTranslation == null) coordinator.resolve() }
+        }
 
         LaunchedEffect(voiceState, current) {
             current?.setVoiceListening(voiceState == VoiceState.Listening || voiceState == VoiceState.Processing)
@@ -226,6 +288,7 @@ class ZenithImeService : InputMethodService() {
                         onAction = { action -> current?.handle(action) },
                     )
                 },
+                pack = pack ?: BuiltinLayouts.english,
             )
             when (val outcome = voiceState) {
                 VoiceState.Listening, VoiceState.Processing ->
@@ -240,8 +303,21 @@ class ZenithImeService : InputMethodService() {
                     )
 
                 is VoiceState.Finished ->
-                    LaunchedEffect(outcome) {
-                        current?.commitWholeText(outcome.text)
+                    LaunchedEffect(outcome, userSettings.translationEnabled) {
+                        if (!userSettings.translationEnabled && !translateNextVoice) {
+                            current?.commitWholeText(outcome.text)
+                        } else {
+                            // Null means the overlay now holds the result until the user resolves it.
+                            val direct =
+                                coordinator.process(
+                                    outcome.text,
+                                    userSettings.translationTargetLanguage,
+                                    translationEnabled = true,
+                                    fieldIncognito = current?.fieldIncognito ?: false,
+                                )
+                            if (direct != null) current?.commitWholeText(direct)
+                        }
+                        translateNextVoice = false
                         voice.acknowledge()
                     }
 

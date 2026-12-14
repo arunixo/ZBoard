@@ -28,6 +28,15 @@ interface TextEditor {
 
     /** Triggers the editor's action for the Enter key (send, search, new line, ...). */
     fun performEditorAction()
+
+    /** Sends a hardware key event through the connection; terminals honour these. */
+    fun sendKey(keyCode: Int, metaState: Int): Boolean
+
+    /** Performs one of the field's context-menu actions (copy, paste, select all). */
+    fun contextMenuAction(action: Int): Boolean
+
+    /** The field's current selection, or null when nothing is selected. */
+    fun selectedText(): String?
 }
 
 /** What the keyboard must know about the field it is typing into. */

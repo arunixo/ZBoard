@@ -42,7 +42,7 @@ class LocalTranslationEngine : TranslationEngine {
         text: String,
         source: String,
     ): String {
-        var result = text.trim().replace(WHITESPACE, " ").trimEnd(*SENTENCE_ENDS)
+        var result = text.trim().replace(WHITESPACE, " ").trimEnd { it in SENTENCE_ENDS }
         if (source == Languages.ENGLISH) result = result.lowercase()
         return result
     }
@@ -58,7 +58,7 @@ class LocalTranslationEngine : TranslationEngine {
         private val WHITESPACE = Regex("\\s+")
 
         /** Bengali ends sentences with the vertical bar U+0964; the others are shared. */
-        private val SENTENCE_ENDS = charArrayOf('.', ',', '!', '?', ';', ':', 0x0964.toChar())
+        private val SENTENCE_ENDS = setOf('.', ',', '!', '?', ';', ':', 0x0964.toChar())
 
         /** Phrases and single words, Bengali to English. Values must be lower-case. */
         private val BENGALI_TO_ENGLISH: Map<String, String> =

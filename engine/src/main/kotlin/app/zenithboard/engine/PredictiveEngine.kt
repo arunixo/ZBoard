@@ -100,6 +100,18 @@ class PredictiveEngine(
     /** Forgets every word and transition learned in the current session. */
     fun resetSession() = core.resetSession()
 
+    /** How many words the live dictionary holds right now (health check). */
+    suspend fun dictionarySize(): Int {
+        warmUp()
+        return dictionary.size()
+    }
+
+    /** Whether one specific word is in the live dictionary (health check). */
+    suspend fun knows(word: String): Boolean {
+        warmUp()
+        return dictionary.contains(word)
+    }
+
     companion object {
         const val MAX_SUGGESTIONS = 3
         const val MIN_LEARNABLE_LENGTH = 2

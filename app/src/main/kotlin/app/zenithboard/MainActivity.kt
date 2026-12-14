@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
@@ -11,6 +12,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +23,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -27,27 +34,47 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import app.zenithboard.ime.PackInstaller
 import app.zenithboard.ime.ZenithImeService
+import app.zenithboard.languages.LanguagesActivity
+import app.zenithboard.migration.MigrationService
 import app.zenithboard.settings.ui.SettingsActivity
+import app.zenithboard.ui.LauncherIconPicker
+import app.zenithboard.update.DiagnosticsManager
+import app.zenithboard.update.UpdateChecker
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /**
- * Setup screen: the three steps Android requires before a new keyboard can be used,
- * each showing whether it is done, plus a field to try the keyboard and a link to the
- * keyboard's own settings.
+ * Setup screen: the three steps Android requires before a new keyboard can be used, the
+ * v2 extras (Language store, Keyboard health, update check, migration, the launcher icon
+ * variants) and a field to try the keyboard in.
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var diagnostics: DiagnosticsManager
+
+    @Inject lateinit var updater: UpdateChecker
+
+    @Inject lateinit var migration: MigrationService
+
+    @Inject lateinit var packInstaller: PackInstaller
+
     private val componentName = ComponentName(this, ZenithImeService::class.java).flattenToShortString()
     private var enabled by mutableStateOf(false)
     private var selected by mutableStateOf(false)
@@ -80,11 +107,13 @@ class MainActivity : ComponentActivity() {
             rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
                 microphoneGranted = it
             }
+
         Column(
             modifier =
                 Modifier
                     .fillMaxSize()
                     .safeDrawingPadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -122,6 +151,18 @@ class MainActivity : ComponentActivity() {
                 Text(stringResource(R.string.setup_open_app_settings))
             }
 
+            Button(
+                onClick = { startActivity(Intent(this@MainActivity, LanguagesActivity::class.java)) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.setup_language_store))
+            }
+
+            HealthSection(diagnostics)
+            UpdateSection(updater)
+            MigrationSection(migration, packInstaller)
+            IconSection()
+
             OutlinedTextField(
                 value = draft,
                 onValueChange = { draft = it },
@@ -129,6 +170,180 @@ class MainActivity : ComponentActivity() {
                 placeholder = { Text(stringResource(R.string.setup_try_field_hint)) },
                 modifier = Modifier.fillMaxWidth(),
             )
+        }
+    }
+
+    /** Keyboard health: five on-device checks, run on demand and shown with their status. */
+    @Composable
+    private fun HealthSection(diagnostics: DiagnosticsManager) {
+        var results by remember { mutableStateOf<List<DiagnosticsManager.Diagnostic>?>(null) }
+        val scope = rememberCoroutineScope()
+        Section(stringResource(R.string.setup_health_title)) {
+            TextButton(onClick = {
+                scope.launch { results = diagnostics.run() }
+            }) { Text(stringResource(R.string.setup_health_run)) }
+            results?.forEach { result ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = when (result.status) {
+                            DiagnosticsManager.Status.OK -> "OK"
+                            DiagnosticsManager.Status.WARNING -> "!"
+                            DiagnosticsManager.Status.FAILED -> "×"
+                        },
+                        color = when (result.status) {
+                            DiagnosticsManager.Status.OK -> MaterialTheme.colorScheme.primary
+                            DiagnosticsManager.Status.WARNING -> MaterialTheme.colorScheme.tertiary
+                            DiagnosticsManager.Status.FAILED -> MaterialTheme.colorScheme.error
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Text("${result.label}: ${result.detail}", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+
+    /** Update check: asks GitHub for the newest release and opens its page when newer. */
+    @Composable
+    private fun UpdateSection(updater: UpdateChecker) {
+        var info by remember { mutableStateOf<UpdateChecker.UpdateInfo?>(null) }
+        val scope = rememberCoroutineScope()
+        Section(stringResource(R.string.setup_update_title)) {
+            TextButton(onClick = {
+                scope.launch {
+                    info = updater.check()
+                    info?.releaseUrl?.takeIf { info?.isUpdateAvailable == true }?.let { url ->
+                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                    }
+                }
+            }) { Text(stringResource(R.string.setup_update_check)) }
+            info?.let { found ->
+                Text(
+                    text =
+                        if (found.isUpdateAvailable) {
+                            "v${found.latestVersion} is available (installed: v${found.currentVersion}); the release page just opened"
+                        } else {
+                            "Up to date (installed: v${found.currentVersion})"
+                        },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
+
+    /**
+     * Migration: export and import the keyboard's own settings document, and the one-tap
+     * import of the system personal dictionary (where Gboard's learned words live).
+     */
+    @Composable
+    private fun MigrationSection(
+        migration: MigrationService,
+        packInstaller: PackInstaller,
+    ) {
+        var note by remember { mutableStateOf<String?>(null) }
+        val scope = rememberCoroutineScope()
+        val exportLauncher =
+            rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+                if (uri != null) {
+                    scope.launch {
+                        contentResolver.openOutputStream(uri)?.use { out -> out.write(migration.export().toByteArray()) }
+                        note = "Exported (API keys are never exported)"
+                    }
+                }
+            }
+        val importLauncher =
+            rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri != null) {
+                    scope.launch {
+                        val text = contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
+                        val applied = text?.let { migration.import(it) } ?: 0
+                        packInstaller.warmUp()
+                        note = if (applied > 0) "Imported $applied settings groups" else "That file was not a ZenithBoard export"
+                    }
+                }
+            }
+        val dictionaryPermission =
+            rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                if (granted) {
+                    scope.launch {
+                        val count = migration.importSystemDictionary()
+                        packInstaller.warmUp()
+                        note =
+                            if (count > 0) {
+                                "$count words imported from the system personal dictionary"
+                            } else {
+                                "The system personal dictionary is empty (or unreadable)"
+                            }
+                    }
+                }
+            }
+        Section(stringResource(R.string.setup_migration_title)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { exportLauncher.launch("zenithboard-export.json") }) {
+                    Text(stringResource(R.string.setup_migration_export))
+                }
+                TextButton(onClick = { importLauncher.launch(arrayOf("application/json")) }) {
+                    Text(stringResource(R.string.setup_migration_import))
+                }
+            }
+            TextButton(onClick = { dictionaryPermission.launch("android.permission.READ_USER_DICTIONARY") }) {
+                Text(stringResource(R.string.setup_migration_dictionary))
+            }
+            note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            Text(stringResource(R.string.setup_migration_table_title), style = MaterialTheme.typography.labelLarge)
+            for ((from, to) in migration.shortcutTable) {
+                Text("· $from → $to", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+
+    /** The launcher icon variants; a tap switches the icon through the enabled alias. */
+    @Composable
+    private fun IconSection() {
+        val currentAlias = remember { LauncherIconPicker.current(this@MainActivity) }
+        Section(stringResource(R.string.setup_icon_title)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (variant in LauncherIconPicker.VARIANTS) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Image(
+                            painter = painterResource(variant.preview),
+                            contentDescription = variant.label,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { LauncherIconPicker.apply(this@MainActivity, variant.aliasSuffix) },
+                        )
+                        Text(
+                            text = variant.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color =
+                                if (currentAlias == variant.aliasSuffix) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /** A titled card area for the v2 extras. */
+    @Composable
+    private fun Section(title: String, content: @Composable () -> Unit) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                    .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            content()
         }
     }
 

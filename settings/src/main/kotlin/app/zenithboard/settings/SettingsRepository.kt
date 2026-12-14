@@ -34,59 +34,93 @@ class SettingsRepository
 
         suspend fun current(): UserSettings = settings.first()
 
-        suspend fun setTheme(presetId: String, customThemeJson: String?, dynamicColor: Boolean, overrides: Map<String, Long>) =
+        suspend fun setTheme(
+            presetId: String,
+            customThemeJson: String?,
+            dynamicColor: Boolean,
+            overrides: Map<String, Long>,
+        ) {
             store.edit { prefs ->
                 prefs[Keys.THEME_PRESET] = presetId
                 if (customThemeJson == null) prefs.remove(Keys.CUSTOM_THEME) else prefs[Keys.CUSTOM_THEME] = customThemeJson
                 prefs[Keys.DYNAMIC_COLOR] = dynamicColor
                 prefs[Keys.COLOR_OVERRIDES] = encodeOverrides(overrides)
             }
-
-        suspend fun setIconPack(iconPackId: String) = store.edit { it[Keys.ICON_PACK] = iconPackId }
-
-        suspend fun setLocalOnly(enabled: Boolean) = store.edit { it[Keys.LOCAL_ONLY] = enabled }
-
-        suspend fun setCloudInIncognito(enabled: Boolean) = store.edit { it[Keys.CLOUD_INCOGNITO] = enabled }
-
-        suspend fun setVoiceMode(mode: VoiceProcessingMode) = store.edit { it[Keys.VOICE_MODE] = mode.name }
-
-        suspend fun setProxyUrl(proxyUrl: String?) = store.edit { prefs ->
-            if (proxyUrl.isNullOrBlank()) prefs.remove(Keys.PROXY_URL) else prefs[Keys.PROXY_URL] = proxyUrl.trim()
         }
 
-        suspend fun setApiKey(kind: ApiKeyKind, value: String?) = store.edit { prefs ->
-            val key = when (kind) {
-                ApiKeyKind.VOICE -> Keys.VOICE_API_KEY
-                ApiKeyKind.TRANSLATION -> Keys.TRANSLATION_API_KEY
-                ApiKeyKind.GIF -> Keys.GIF_API_KEY
+        suspend fun setIconPack(iconPackId: String) {
+            store.edit { it[Keys.ICON_PACK] = iconPackId }
+        }
+
+        suspend fun setLocalOnly(enabled: Boolean) {
+            store.edit { it[Keys.LOCAL_ONLY] = enabled }
+        }
+
+        suspend fun setCloudInIncognito(enabled: Boolean) {
+            store.edit { it[Keys.CLOUD_INCOGNITO] = enabled }
+        }
+
+        suspend fun setVoiceMode(mode: VoiceProcessingMode) {
+            store.edit { it[Keys.VOICE_MODE] = mode.name }
+        }
+
+        suspend fun setProxyUrl(proxyUrl: String?) {
+            store.edit { prefs ->
+                if (proxyUrl.isNullOrBlank()) prefs.remove(Keys.PROXY_URL) else prefs[Keys.PROXY_URL] = proxyUrl.trim()
             }
-            val sealed = secrets.seal(value?.takeIf { it.isNotBlank() })
-            if (sealed == null) prefs.remove(key) else prefs[key] = sealed
         }
 
-        suspend fun setDeveloperMode(enabled: Boolean) = store.edit { it[Keys.DEVELOPER_MODE] = enabled }
+        suspend fun setApiKey(
+            kind: ApiKeyKind,
+            value: String?,
+        ) {
+            store.edit { prefs ->
+                val key = when (kind) {
+                    ApiKeyKind.VOICE -> Keys.VOICE_API_KEY
+                    ApiKeyKind.TRANSLATION -> Keys.TRANSLATION_API_KEY
+                    ApiKeyKind.GIF -> Keys.GIF_API_KEY
+                }
+                val sealed = secrets.seal(value?.takeIf { it.isNotBlank() })
+                if (sealed == null) prefs.remove(key) else prefs[key] = sealed
+            }
+        }
 
-        suspend fun setOneHanded(side: OneHandedSide) = store.edit { it[Keys.ONE_HANDED] = side.name }
+        suspend fun setDeveloperMode(enabled: Boolean) {
+            store.edit { it[Keys.DEVELOPER_MODE] = enabled }
+        }
 
-        suspend fun setTranslationEnabled(enabled: Boolean) = store.edit { it[Keys.TRANSLATION_ENABLED] = enabled }
+        suspend fun setOneHanded(side: OneHandedSide) {
+            store.edit { it[Keys.ONE_HANDED] = side.name }
+        }
 
-        suspend fun setTranslationTargetLanguage(language: String) =
+        suspend fun setTranslationEnabled(enabled: Boolean) {
+            store.edit { it[Keys.TRANSLATION_ENABLED] = enabled }
+        }
+
+        suspend fun setTranslationTargetLanguage(language: String) {
             store.edit { it[Keys.TRANSLATION_TARGET] = language.trim().lowercase() }
+        }
 
-        suspend fun setActiveLanguagePack(packId: String) = store.edit { it[Keys.ACTIVE_PACK] = packId }
+        suspend fun setActiveLanguagePack(packId: String) {
+            store.edit { it[Keys.ACTIVE_PACK] = packId }
+        }
 
-        suspend fun setLanguagePackCdnUrl(url: String?) = store.edit { prefs ->
-            if (url.isNullOrBlank()) prefs.remove(Keys.PACK_CDN) else prefs[Keys.PACK_CDN] = url.trim()
+        suspend fun setLanguagePackCdnUrl(url: String?) {
+            store.edit { prefs ->
+                if (url.isNullOrBlank()) prefs.remove(Keys.PACK_CDN) else prefs[Keys.PACK_CDN] = url.trim()
+            }
         }
 
         /** Applies one app-by-app privacy override; a null profile clears it. */
         suspend fun setPackageProfile(
             packageName: String,
             profileId: String?,
-        ) = store.edit { prefs ->
-            val current = decodeProfiles(prefs[Keys.PACKAGE_PROFILES]).toMutableMap()
-            if (profileId == null) current.remove(packageName) else current[packageName] = profileId
-            if (current.isEmpty()) prefs.remove(Keys.PACKAGE_PROFILES) else prefs[Keys.PACKAGE_PROFILES] = encodeProfiles(current)
+        ) {
+            store.edit { prefs ->
+                val current = decodeProfiles(prefs[Keys.PACKAGE_PROFILES]).toMutableMap()
+                if (profileId == null) current.remove(packageName) else current[packageName] = profileId
+                if (current.isEmpty()) prefs.remove(Keys.PACKAGE_PROFILES) else prefs[Keys.PACKAGE_PROFILES] = encodeProfiles(current)
+            }
         }
 
         private suspend fun Preferences.toSettings(): UserSettings {
