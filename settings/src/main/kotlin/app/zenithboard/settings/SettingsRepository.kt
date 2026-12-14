@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.zenithboard.core.di.IoDispatcher
+import app.zenithboard.core.layout.OneHandedSide
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -63,6 +64,31 @@ class SettingsRepository
             if (sealed == null) prefs.remove(key) else prefs[key] = sealed
         }
 
+        suspend fun setDeveloperMode(enabled: Boolean) = store.edit { it[Keys.DEVELOPER_MODE] = enabled }
+
+        suspend fun setOneHanded(side: OneHandedSide) = store.edit { it[Keys.ONE_HANDED] = side.name }
+
+        suspend fun setTranslationEnabled(enabled: Boolean) = store.edit { it[Keys.TRANSLATION_ENABLED] = enabled }
+
+        suspend fun setTranslationTargetLanguage(language: String) =
+            store.edit { it[Keys.TRANSLATION_TARGET] = language.trim().lowercase() }
+
+        suspend fun setActiveLanguagePack(packId: String) = store.edit { it[Keys.ACTIVE_PACK] = packId }
+
+        suspend fun setLanguagePackCdnUrl(url: String?) = store.edit { prefs ->
+            if (url.isNullOrBlank()) prefs.remove(Keys.PACK_CDN) else prefs[Keys.PACK_CDN] = url.trim()
+        }
+
+        /** Applies one app-by-app privacy override; a null profile clears it. */
+        suspend fun setPackageProfile(
+            packageName: String,
+            profileId: String?,
+        ) = store.edit { prefs ->
+            val current = decodeProfiles(prefs[Keys.PACKAGE_PROFILES]).toMutableMap()
+            if (profileId == null) current.remove(packageName) else current[packageName] = profileId
+            if (current.isEmpty()) prefs.remove(Keys.PACKAGE_PROFILES) else prefs[Keys.PACKAGE_PROFILES] = encodeProfiles(current)
+        }
+
         private suspend fun Preferences.toSettings(): UserSettings {
             val proxy = this[Keys.PROXY_URL]
             return UserSettings(
@@ -79,6 +105,14 @@ class SettingsRepository
                 voiceApiKey = secrets.unseal(this[Keys.VOICE_API_KEY]),
                 translationApiKey = secrets.unseal(this[Keys.TRANSLATION_API_KEY]),
                 gifApiKey = secrets.unseal(this[Keys.GIF_API_KEY]),
+                developerMode = this[Keys.DEVELOPER_MODE] ?: false,
+                oneHanded = runCatching { OneHandedSide.valueOf(this[Keys.ONE_HANDED] ?: "") }
+                    .getOrDefault(OneHandedSide.NONE),
+                translationEnabled = this[Keys.TRANSLATION_ENABLED] ?: false,
+                translationTargetLanguage = this[Keys.TRANSLATION_TARGET] ?: "en",
+                activeLanguagePackId = this[Keys.ACTIVE_PACK] ?: "en_US",
+                languagePackCdnUrl = this[Keys.PACK_CDN],
+                packageProfiles = decodeProfiles(this[Keys.PACKAGE_PROFILES]),
             )
         }
 
@@ -98,6 +132,21 @@ class SettingsRepository
                 .toMap()
         }
 
+        /** Package name to PrivacyProfile id, persisted as "package=profile" pairs. */
+        private fun encodeProfiles(profiles: Map<String, String>): String =
+            profiles.entries.joinToString(",") { "${it.key}=${it.value}" }
+
+        private fun decodeProfiles(raw: String?): Map<String, String> {
+            if (raw.isNullOrBlank()) return emptyMap()
+            return raw.split(',')
+                .mapNotNull { entry ->
+                    val separator = entry.indexOf('=')
+                    if (separator <= 0) return@mapNotNull null
+                    entry.substring(0, separator) to entry.substring(separator + 1)
+                }
+                .toMap()
+        }
+
         private object Keys {
             val THEME_PRESET = stringPreferencesKey("theme_preset")
             val CUSTOM_THEME = stringPreferencesKey("custom_theme_json")
@@ -111,6 +160,13 @@ class SettingsRepository
             val VOICE_API_KEY = stringPreferencesKey("voice_api_key")
             val TRANSLATION_API_KEY = stringPreferencesKey("translation_api_key")
             val GIF_API_KEY = stringPreferencesKey("gif_api_key")
+            val DEVELOPER_MODE = booleanPreferencesKey("developer_mode")
+            val ONE_HANDED = stringPreferencesKey("one_handed")
+            val TRANSLATION_ENABLED = booleanPreferencesKey("translation_enabled")
+            val TRANSLATION_TARGET = stringPreferencesKey("translation_target")
+            val ACTIVE_PACK = stringPreferencesKey("active_language_pack")
+            val PACK_CDN = stringPreferencesKey("language_pack_cdn")
+            val PACKAGE_PROFILES = stringPreferencesKey("package_profiles")
         }
     }
 

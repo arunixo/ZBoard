@@ -91,6 +91,34 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                 onSelect = viewModel::setVoiceMode,
             )
 
+            SectionTitle("Translation")
+            SwitchRow(
+                "Translate dictation",
+                "Spoken text is translated before it lands in the field; the offline engine " +
+                    "runs first and a cloud engine is used only with your own key.",
+                current.translationEnabled,
+            ) {
+                viewModel.setTranslationEnabled(it)
+            }
+            ChoiceRow("Translate into", SettingsViewModel.LANGUAGE_CHOICES, current.translationTargetLanguage) {
+                viewModel.setTranslationTargetLanguage(it)
+            }
+
+            SectionTitle("Layout")
+            ChoiceRow("One-handed", SettingsViewModel.ONE_HANDED_CHOICES, current.oneHanded) {
+                viewModel.setOneHanded(it)
+            }
+
+            SectionTitle("Developer")
+            SwitchRow(
+                "Hacker mode",
+                "A function-key row with sticky Ctrl/Alt, a command palette (/date, /copy, …) " +
+                    "and hardware-keycode events for terminal apps.",
+                current.developerMode,
+            ) {
+                viewModel.setDeveloperMode(it)
+            }
+
             SectionTitle("Appearance")
             ChoiceRow("Theme", SettingsViewModel.THEME_CHOICES, current.themePresetId, viewModel::setThemePreset)
             SwitchRow("Dynamic colour", "Take the accent colours from the wallpaper on supported devices.", current.dynamicColor) {

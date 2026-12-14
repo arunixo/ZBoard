@@ -2,6 +2,7 @@ package app.zenithboard.settings.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.zenithboard.core.layout.OneHandedSide
 import app.zenithboard.core.theme.ThemePresets
 import app.zenithboard.settings.ApiKeyKind
 import app.zenithboard.settings.IconPackIds
@@ -54,11 +55,29 @@ class SettingsViewModel
 
         suspend fun setApiKey(kind: ApiKeyKind, value: String) = repository.setApiKey(kind, value)
 
+        fun setDeveloperMode(enabled: Boolean) = viewModelScope.launch { repository.setDeveloperMode(enabled) }
+
+        fun setOneHanded(side: OneHandedSide) = viewModelScope.launch { repository.setOneHanded(side) }
+
+        fun setTranslationEnabled(enabled: Boolean) = viewModelScope.launch { repository.setTranslationEnabled(enabled) }
+
+        fun setTranslationTargetLanguage(language: String) = viewModelScope.launch {
+            repository.setTranslationTargetLanguage(language)
+        }
+
+        fun setActiveLanguagePack(packId: String) = viewModelScope.launch { repository.setActiveLanguagePack(packId) }
+
+        suspend fun setLanguagePackCdn(url: String) = repository.setLanguagePackCdnUrl(url)
+
         companion object {
             const val CUSTOM_THEME_ID = "custom"
             val THEME_CHOICES: List<Pair<String, String>> =
                 listOf(CUSTOM_THEME_ID to "Custom") + ThemePresets.ALL.map { it.id to it.name }
             val ICON_PACK_CHOICES: List<Pair<String, String>> =
                 listOf(IconPackIds.DEFAULT to "Outline", IconPackIds.FILLED to "Filled")
+            val ONE_HANDED_CHOICES: List<Pair<String, OneHandedSide>> =
+                listOf("Off" to OneHandedSide.NONE, "Left" to OneHandedSide.LEFT, "Right" to OneHandedSide.RIGHT)
+            val LANGUAGE_CHOICES: List<Pair<String, String>> =
+                listOf("English" to "en", "Bengali" to "bn")
         }
     }

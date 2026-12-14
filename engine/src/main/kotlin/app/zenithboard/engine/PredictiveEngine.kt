@@ -53,6 +53,24 @@ class PredictiveEngine(
         }
     }
 
+    /**
+     * Loads an extra word list into the live dictionary (a downloaded language pack)
+     * without restarting anything. Returns the number of words actually added; words the
+     * dictionary already knows are refreshed but not counted twice.
+     */
+    suspend fun installDictionary(source: DictionarySource): Int {
+        warmUp()
+        var added = 0
+        withContext(defaultDispatcher) {
+            for ((word, frequency) in source.words()) {
+                val before = dictionary.size()
+                dictionary.insert(word, frequency)
+                if (dictionary.size() > before) added++
+            }
+        }
+        return added
+    }
+
     /** Up to [limit] suggestions for the current typing position. */
     suspend fun suggestions(typed: String, context: List<String>, limit: Int = MAX_SUGGESTIONS): List<Suggestion> {
         warmUp()

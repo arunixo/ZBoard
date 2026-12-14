@@ -1,5 +1,7 @@
 package app.zenithboard.settings
 
+import app.zenithboard.core.layout.OneHandedSide
+
 /** Where speech is turned into text. AUTO prefers the device and only then the cloud. */
 enum class VoiceProcessingMode { AUTO, ON_DEVICE, CLOUD }
 
@@ -26,6 +28,20 @@ data class UserSettings(
     val voiceApiKey: String? = null,
     val translationApiKey: String? = null,
     val gifApiKey: String? = null,
+    /** Hacker mode: function-key row, sticky modifiers and the Command Palette. */
+    val developerMode: Boolean = false,
+    /** Docks the keyboard to one side of the screen so a thumb can reach every key. */
+    val oneHanded: OneHandedSide = OneHandedSide.NONE,
+    /** Translates dictation before it is committed (offline first, cloud with a key). */
+    val translationEnabled: Boolean = false,
+    /** Language dictation is translated into; the source is detected per transcript. */
+    val translationTargetLanguage: String = "en",
+    /** The active layout pack: the bundled English one or an installed language pack. */
+    val activeLanguagePackId: String = "en_US",
+    /** Where the Language Store downloads packs from; null uses the built-in default. */
+    val languagePackCdnUrl: String? = null,
+    /** Package name to PrivacyProfile id; the user's app-by-app privacy overrides. */
+    val packageProfiles: Map<String, String> = emptyMap(),
 ) {
     val isProxyConfigured: Boolean
         get() = !proxyUrl.isNullOrBlank()
