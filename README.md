@@ -10,10 +10,9 @@ ZenithBoard. ZenithBoard is not affiliated with Google; "Gboard" is a trademark 
 
 ## Status
 
-Working prototype. The sources compile, ktlint and Detekt pass, all 195 unit tests pass,
-and the debug APK, the release APKs (R8) and the AAB all build. The app has **not yet been
-run on a device or an emulator**: everything below is covered by unit tests on the JVM, not
-by hands-on testing.
+Working prototype, v2.0.0. The sources compile, ktlint and Detekt pass, all 299 unit tests pass, and the debug APK, the release APKs (R8) and the AAB all build. The app has
+**not yet been run on a device or an emulator**: everything below is covered by unit
+tests on the JVM, not by hands-on testing.
 
 ## What it does
 
@@ -21,41 +20,54 @@ by hands-on testing.
   completions and spelling corrections while you type. A bigram model predicts the next
   word and learns from what you type during the current input session. Sentences start with
   a capital, and a second space turns into a full stop.
+- **Privacy profiles.** The app that owns the field decides how private the keyboard acts:
+  encrypted messengers and secure mail become incognito automatically, banking apps too,
+  and you can override any app yourself. A profile can only add privacy, never remove it.
 - **Gestures.** Swipe left on the backspace key to delete the last word (apostrophes and
   hyphens inside a word stay with it; two or more spaces go alone). Drag left or right on
   the space bar to move the cursor. Press a key longer to see its extra characters. A glide
   over the letter keys is decoded into a word.
-- **Voice typing.** On the device through the system speech recognizer (offline preferred),
-  or in the cloud through an OpenAI-compatible transcription endpoint with your own API
-  key. You choose device-only, cloud-only, or automatic.
+- **Voice typing and translation.** On the device through the system speech recognizer
+  (offline preferred), or in the cloud through an OpenAI-compatible endpoint with your own
+  key. Dictation is polished (punctuation and case) and, when you speak a different
+  language than the keyboard's, translated before it lands — the offline engine first, the
+  overlay shows both texts, and nothing is committed without a tap.
+- **Language store.** Download verified language packs (SHA-256-checked, zip-slip-safe)
+  from a CDN; the words join the live dictionary without a restart. A starter Bengali
+  pack ships in the repository.
+- **Hacker mode.** A function row with Esc, Tab, sticky Ctrl/Alt and Fn for terminals, a
+  searchable command palette (`/date`, `/copy`, `/paste`, `/translate`, `/open`, …) and
+  one-handed docking to either side of the screen.
 - **Themes.** Seven presets, a custom theme as JSON, a colour override for each part of the
   keyboard, and on Android 12 and newer a palette derived from your wallpaper. Two icon
-  packs (outline and filled).
-- **Emoji, GIFs and stickers.** 150 emoji ship inside the app and need no network. GIFs and
-  stickers are searched through the Giphy API with your own key.
-- **Settings.** Voice mode, Local-Only mode, cloud use in private fields, an optional proxy
-  and the three API keys, all inside the keyboard's own settings screens.
+  packs (outline and filled) and six launcher icon variants, switchable in the app.
+- **Emoji, GIFs and stickers.** 150 emoji ship inside the app and need no network, with
+  fuzzy search, skin tones and a context reaction bar. GIFs and stickers are searched
+  through the Giphy API with your own key.
+- **Care and keeping.** A one-tap health check (dictionary, voice service, storage,
+  settings, IME status), an update check against GitHub releases, and a migration wizard
+  that exports and imports your settings and imports the system personal dictionary.
 
 ## Icon
 
-Six original launcher-icon designs live in [`docs/assets/icon/`](docs/assets/icon); none of
-them contains lettering. One of them is wired into the app as the adaptive launcher icon
-(gradient or flat background layer, full-bleed artwork as the foreground, and a simple
-monochrome mark for Android's themed icons). The other five are alternates you can swap in;
-`scripts/` is not needed for that — replace `app/src/main/res/mipmap-*/ic_launcher*` from any
-of the PNGs at the same sizes.
+Six launcher icon variants (Comet, Aurora, Summit, Crown, Feather, Sunrise) are built in;
+pick one from the setup screen — the switch happens through activity-aliases, no
+reinstall needed. Original previews also live in [`docs/assets/icon/`](docs/assets/icon),
+and none of the art contains lettering.
 
 ## What is not there yet
 
-- Only an English (US) layout and dictionary are bundled. The layout format can describe
-  other languages, and `LanguagePackParser` reads them, but no other language ships.
-- Translation is not implemented. A slot for a translation key and a network purpose for it
-  are reserved in the settings and policy code.
+- Bengali ships as a starter pack (123 words) rather than a full dictionary; the store
+  format is ready for heavier packs.
+- The offline translator covers common Bengali-English phrases and words only; text it
+  cannot cover needs the cloud engine (your own key) or stays untranslated, and the
+  overlay makes that visible.
 - A GIF or sticker is inserted as a link. Showing it inline in the target app needs a
   content provider, which is not written yet.
 - Learning lasts for one input session: words you type are not remembered after you leave
   the field. That is deliberate, but it is less personal than a keyboard that keeps a
-  profile.
+  profile. An explicitly imported personal dictionary is the one exception, and deleting
+  one file undoes it.
 - Glide typing compares each stroke with the whole dictionary. It works, but it is slower
   than a keyboard with a trained spatial model.
 - The Giphy client follows the response shape in Giphy's documentation. That shape has not

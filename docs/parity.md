@@ -1,10 +1,10 @@
 # Feature parity and gap analysis
 
-ZenithBoard v1.0 is an original, clean-room keyboard: behaviour that people expect from a
+ZenithBoard v2.0 is an original, clean-room keyboard: behaviour that people expect from a
 modern touch keyboard was used as the specification, and no proprietary code, strings or
 assets were copied or inspected. This table records, feature by feature, where the project
 stands against the publicly known feature set of mainstream keyboards (Gboard) and the
-community mod PixelBoard. "v1.0" marks what this repository contains today.
+community mod PixelBoard. "v2.0" marks what this repository contains today.
 
 Statuses: **Implemented** (built and covered by unit tests where testable), **Partial**
 (core exists, an aspect is missing), **Not in v1.0** (planned, not built), **Omitted**
@@ -41,7 +41,7 @@ Statuses: **Implemented** (built and covered by unit tests where testable), **Pa
 | Feature | Status | Where / note |
 | --- | --- | --- |
 | Emoji page | Implemented | `EmojiCatalog`, 150 curated emoji |
-| Emoji suggestions while typing | Not in v1.0 | |
+| Emoji suggestions while typing | Implemented | the context reaction bar offers emoji from local rules over the last words (v2.0) |
 | GIF and sticker search in the keyboard | Implemented | `MediaPanel` + Giphy with the user's own key, lazy grid, debounced search |
 | Rich media insert (`commitContent`) | Partial | GIFs and stickers are inserted as links; inline bitmap insert needs a FileProvider |
 | Clipboard toolbar (cut/copy/paste) | Not in v1.0 | |
@@ -54,7 +54,7 @@ Statuses: **Implemented** (built and covered by unit tests where testable), **Pa
 | Cloud voice typing | Implemented | `CloudSpeechEngine`, OpenAI-compatible endpoint, user's own key, `Endpointer` silence stop, buffers wiped after use |
 | Voice stays available in incognito fields | Implemented | device route always allowed; the cloud route only with an explicit opt-in |
 | Spoken text committed as arranged text | Implemented | `commitWholeText` types the recognised sentence and feeds its words to the session model |
-| Grammar polish of the transcript ("say it, it lands polished") | Not in v1.0 | the recognised text is committed as recognised |
+| Grammar polish of the transcript ("say it, it lands polished") | Implemented | `TranscriptPolisher` fixes punctuation, spacing and case deterministically; words are never rewritten (v2.0) |
 | Automatic punctuation after dictation | Not in v1.0 | depends on the recognizer's output |
 | Live partial transcript in the strip | Not in v1.0 | the strip shows the listening state instead |
 
@@ -62,10 +62,10 @@ Statuses: **Implemented** (built and covered by unit tests where testable), **Pa
 
 | Feature | Status | Where / note |
 | --- | --- | --- |
-| Meaning-first translation in the strip (Bn↔En) | Not in v1.0 | `NetworkPolicy` reserves the TRANSLATION purpose and the settings hold a `translationApiKey` slot; the engine is not built |
-| Downloadable language packs | Partial | the `LanguagePack` layout model (rows, long-press, digits) exists and English is built in; the pack download, storage and the language switcher are not built |
-| Language name on the space bar | Not in v1.0 | |
-| 11+ additional layouts (Bengali, Hindi, Spanish, …) | Not in v1.0 | the layout JSON format is ready to receive them |
+| Meaning-first translation in the strip (Bn↔En) | Implemented | `VoiceTranslationCoordinator`: the offline engine first (it works in incognito and Local-Only), a user-keyed cloud engine as fallback, the overlay shows both texts and nothing lands without a tap (v2.0) |
+| Downloadable language packs | Implemented | the Language Store downloads SHA-256-verified packs, extracts them zip-slip-safely and hot-loads the words into the live dictionary; a starter Bengali pack ships in the repository (v2.0) |
+| Language name on the space bar | Not in v2.0 | |
+| 11+ additional layouts (Bengali, Hindi, Spanish, …) | Partial | the Bengali starter pack ships with its own layout; the other nine are still to author |
 
 ## Privacy and security
 
@@ -91,15 +91,18 @@ Statuses: **Implemented** (built and covered by unit tests where testable), **Pa
 | Wallpaper-derived palette | Implemented | Android 12+ dynamic colours |
 | Icon packs | Implemented | outline and filled, original vectors |
 | Material 3 settings screen | Implemented | `SettingsActivity`, `FLAG_SECURE` |
-| One-handed mode | Not in v1.0 | |
-| Check for updates from GitHub releases | Not in v1.0 | |
-| First-launch migration of another keyboard's settings | Not in v1.0 | |
+| One-handed mode | Implemented | docks to either side, tap the strip to swap sides (v2.0) |
+| Check for updates from GitHub releases | Implemented | the releases API is compared with the running version; Local-Only stops it like every request (v2.0) |
+| First-launch migration of another keyboard's settings | Implemented | export/import of the keyboard's own settings as JSON, a one-tap import of the system personal dictionary, and a mapping table of familiar behaviours (v2.0); there is no Gboard database to read, so nothing beyond that is claimed |
+| Terminal-style keyboard (Esc/Tab/Ctrl/Alt/Fn) | Implemented | hacker mode's function row sends hardware keycodes; sticky modifiers apply to the next letter (v2.0) |
+| Command palette | Implemented | `/date`, `/time`, `/copy`, `/paste`, `/selectall`, `/translate`, `/voice`, `/screenshot`, `/open <package>`, fuzzy-searched (v2.0) |
+| Context-aware switching by owning app | Implemented | privacy profiles: encrypted messengers and banking apps act as incognito automatically (v2.0) |
 
 ## Why some things are missing
 
-v1.0 keeps the keyboard small, private and verifiable: every implemented behaviour is
-exercised by unit tests on the JVM (195 tests at the time of writing), and nothing sends
+v2.0 keeps the keyboard small, private and verifiable: every implemented behaviour is
+exercised by unit tests on the JVM (299 tests at the time of writing), and nothing sends
 content anywhere without an explicit user key and an explicit network purpose. The largest
-gaps — translation, the language download system, the functional keyboard and one-handed
-mode — are additive features that do not change this foundation, and they are listed as the
-next work items rather than silently promised.
+remaining gaps — the undo-autocorrect step, the swipe-from-shift gesture, a floating
+keyboard and richer inline media — are additive features that do not change this
+foundation, and they are listed as the next work items rather than silently promised.

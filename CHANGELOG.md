@@ -1,0 +1,61 @@
+# Changelog
+
+All notable changes to ZenithBoard are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
+
+## [2.0.0] - 2026-12-14
+
+### Added
+
+- **Context-aware privacy engine.** The owning app's package name is matched against
+  privacy profiles (`PrivacyProfileMatcher`): end-to-end encrypted messengers and secure
+  mail make every field inside them behave as incognito, banking and wallet packages are
+  caught by shape heuristics, and the user can override any app. A profile can only make
+  the keyboard more private than the editor's own hints, never less.
+- **Hacker mode** (Settings > Developer). A function row with Esc, Tab, sticky Ctrl and
+  Alt and an Fn key (long-press for F1-F4); hardware keycodes go to the editor, which is
+  what terminals honour. Includes one-handed docking (left/right, tap the strip to swap)
+  and the Command Palette (`/date`, `/time`, `/copy`, `/paste`, `/selectall`, `/translate`,
+  `/voice`, `/screenshot`, `/open <package>`), searchable by a hand-written fuzzy matcher.
+- **Voice-to-translation pipeline.** Dictation is polished (deterministic punctuation and
+  case), the script is detected, and when the transcript is not in the target language it
+  is translated before it lands: the offline engine always runs first (it works in
+  incognito fields and in Local-Only mode), the user-keyed cloud engine is only a fallback
+  and consults the same network policy as every other feature. The translation overlay
+  shows both texts; nothing is committed without a tap.
+- **Language Store** (`:packs` module + Languages screen). Packs are downloaded from the
+  CDN (default: this repository's `language-packs/` folder), SHA-256-verified against the
+  manifest, and extracted zip-slip-safely into app-private storage; the words hot-load
+  into the live dictionary with no restart. A starter Bengali pack (123 words + layout)
+  ships in the repository.
+- **Migration wizard.** Export/import of the keyboard's own settings as JSON (API keys are
+  never exported), a one-tap import of the Android system personal dictionary (where
+  Gboard keeps learned words — the import goes to a private file, loads into memory only,
+  and is undoable by deleting one file), and a mapping table of familiar Gboard behaviours
+  to their ZenithBoard places.
+- **Update check and Keyboard health.** The release API is asked for the newest tag and
+  compared with the running version; five on-device diagnostics (dictionary integrity,
+  voice service, storage, settings store, IME selection) are shown on the setup screen.
+- **Emoji and GIF upgrades.** Fuzzy emoji search and a skin-tone picker in the panel, and
+  a context reaction bar in the strip (a question offers thinking faces, thanks offers
+  folded hands — pure local rules, empty in password fields).
+- **Six launcher icon variants** (Comet, Aurora, Summit, Crown, Feather, Sunrise),
+  switchable in-app through activity-aliases without reinstalling.
+
+### Changed
+
+- Version 2.0.0 (versionCode 2). ktlint and Detekt are clean across all seven modules;
+  the test suite grew from 195 to 299 unit tests.
+
+### Security
+
+- The network policy gained no new holes: pack downloads carry no user content (so they
+  work in incognito fields), Local-Only mode still stops every request, and translation
+  through the cloud requires the user's own key plus the incognito opt-in.
+
+## [1.0.0] - 2026-12-14
+
+Initial release: a privacy-first Android keyboard written from scratch in Kotlin —
+predictions and corrections over a bundled dictionary, glide typing, swipe gestures,
+voice typing (on-device and user-keyed cloud), emoji and GIF panels, themes, a proxy
+tunnel and Local-Only mode, with no code, strings or assets from any other keyboard.

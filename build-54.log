@@ -1,0 +1,2 @@
+bash: scripts/gradle.sh: No such file or directory
+LINT_EXIT=127
