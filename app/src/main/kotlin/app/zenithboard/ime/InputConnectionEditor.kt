@@ -7,6 +7,7 @@ import android.view.inputmethod.InputConnection
 import app.zenithboard.core.gesture.GestureDecoder
 import app.zenithboard.core.predict.TrieDictionary
 import app.zenithboard.core.privacy.AnalyticsGate
+import app.zenithboard.core.privacy.PrivacyGuard
 import app.zenithboard.engine.FieldContext
 import app.zenithboard.engine.PredictiveEngine
 import app.zenithboard.engine.Suggestion
@@ -14,7 +15,6 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import app.zenithboard.core.privacy.PrivacyGuard
 import javax.inject.Inject
 import javax.inject.Singleton
 

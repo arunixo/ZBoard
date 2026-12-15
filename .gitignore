@@ -24,6 +24,10 @@ captures/
 
 # Kotlin session data and local signing material
 .kotlin/
-keystore.properties
-*.jks
+# The upload keystore is committed on purpose: CI signs every release with the same
+# key, so updates install over previous ones without an uninstall. This is a personal
+# project and the key guards updates, not secrets.
+!keystore.properties
+!keystore/zenith-upload.jks
+*.jks.tmp
 *.keystore

@@ -180,7 +180,10 @@ class MainActivity : ComponentActivity() {
         val scope = rememberCoroutineScope()
         Section(stringResource(R.string.setup_health_title)) {
             TextButton(onClick = {
-                scope.launch { results = diagnostics.run() }
+                scope.launch {
+                    // Diagnostics read system state; a fault here is a report line, not a crash.
+                    results = runCatching { diagnostics.run() }.getOrNull() ?: emptyList()
+                }
             }) { Text(stringResource(R.string.setup_health_run)) }
             results?.forEach { result ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -211,7 +214,8 @@ class MainActivity : ComponentActivity() {
         Section(stringResource(R.string.setup_update_title)) {
             TextButton(onClick = {
                 scope.launch {
-                    info = updater.check()
+                    // A failed check leaves the previous state alone instead of crashing.
+                    info = runCatching { updater.check() }.getOrNull() ?: info
                     info?.releaseUrl?.takeIf { info?.isUpdateAvailable == true }?.let { url ->
                         runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                     }
@@ -246,8 +250,13 @@ class MainActivity : ComponentActivity() {
             rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
                 if (uri != null) {
                     scope.launch {
-                        contentResolver.openOutputStream(uri)?.use { out -> out.write(migration.export().toByteArray()) }
-                        note = "Exported (API keys are never exported)"
+                        // A fault must close the export cleanly, never crash the setup screen.
+                        val outcome =
+                            runCatching {
+                                contentResolver.openOutputStream(uri)?.use { out -> out.write(migration.export().toByteArray()) }
+                                "Exported (API keys are never exported)"
+                            }.getOrElse { "Export failed: ${it.message ?: "unknown error"}" }
+                        note = outcome
                     }
                 }
             }
@@ -255,10 +264,21 @@ class MainActivity : ComponentActivity() {
             rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                 if (uri != null) {
                     scope.launch {
-                        val text = contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
-                        val applied = text?.let { migration.import(it) } ?: 0
+                        val applied =
+                            runCatching {
+                                val text = contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
+                                text?.let { migration.import(it) } ?: 0
+                            }.getOrElse {
+                                packInstaller.warmUp()
+                                -1
+                            }
                         packInstaller.warmUp()
-                        note = if (applied > 0) "Imported $applied settings groups" else "That file was not a ZenithBoard export"
+                        note =
+                            when {
+                                applied > 0 -> "Imported $applied settings groups"
+                                applied == 0 -> "That file was not a ZenithBoard export"
+                                else -> "Import failed — the file could not be read"
+                            }
                     }
                 }
             }
@@ -266,13 +286,14 @@ class MainActivity : ComponentActivity() {
             rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
                 if (granted) {
                     scope.launch {
-                        val count = migration.importSystemDictionary()
+                        val count =
+                            runCatching { migration.importSystemDictionary() }.getOrElse { -1 }
                         packInstaller.warmUp()
                         note =
-                            if (count > 0) {
-                                "$count words imported from the system personal dictionary"
-                            } else {
-                                "The system personal dictionary is empty (or unreadable)"
+                            when {
+                                count > 0 -> "$count words imported from the system personal dictionary"
+                                count == 0 -> "The system personal dictionary is empty (or unreadable)"
+                                else -> "Dictionary import failed on this device"
                             }
                     }
                 }

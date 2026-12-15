@@ -40,16 +40,20 @@ object LauncherIconPicker {
         val current = current(context)
         if (targetAlias == current) return
         val pm = context.packageManager
-        pm.setComponentEnabledSetting(
-            ComponentName(context, "app.zenithboard$targetAlias"),
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-            PackageManager.DONT_KILL_APP,
-        )
-        pm.setComponentEnabledSetting(
-            ComponentName(context, "app.zenithboard$current"),
-            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-            PackageManager.DONT_KILL_APP,
-        )
+        // Enable the new entry before dropping the old one, so the launcher always has
+        // exactly one valid icon; and never let the switch itself crash the app.
+        runCatching {
+            pm.setComponentEnabledSetting(
+                ComponentName(context, "app.zenithboard$targetAlias"),
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                PackageManager.DONT_KILL_APP,
+            )
+            pm.setComponentEnabledSetting(
+                ComponentName(context, "app.zenithboard$current"),
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP,
+            )
+        }
     }
 
     private fun enabled(

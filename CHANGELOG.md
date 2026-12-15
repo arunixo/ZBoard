@@ -3,6 +3,35 @@
 All notable changes to ZenithBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.0.1] - 2026-12-15
+
+### Fixed
+
+- **The crash-response release.** The v2.0.0 assets shipped before the stability pass:
+  after enabling the keyboard, the app being typed into crashed. Every `InputConnection`
+  call is now guarded, faults on advanced surfaces land in Safe Mode (plain QWERTY stays
+  usable), the speech recognizer's teardown can no longer throw on vendor builds, voice
+  resources are released when the service dies, a second tap while a transcript is
+  processing barges in instead of wedging the microphone, and translation passes are
+  serialised so the overlay never races itself.
+- **Release-build crash risk (R8).** The minifier is off for this build; the release
+  users install is now byte-for-byte the code that passed the tests.
+- **Stable release signatures.** A dedicated upload keystore is committed, so CI signs
+  every release with the same key and updates install over previous versions without
+  uninstalling (the per-run debug key of v2.0.0 made that impossible).
+- **The setup app can no longer crash on fault paths.** The update check, the keyboard
+  health diagnostics, migration export/import and the dictionary import all run guarded;
+  a failure surfaces as a message. Switching the launcher icon is guarded the same way.
+
+### Changed
+
+- Main keys are 72 dp with a 12 dp corner radius, the suggestion strip is a keyed
+  LazyRow that scrolls instead of clipping, and gesture thresholds are authored in
+  density-independent units.
+- Language-pack downloads run through a WorkManager worker: they survive the store
+  screen, wait for a network on their own, retry with backoff and hot-load the words
+  into the live dictionary when they land.
+
 ## [2.0.0] - 2026-12-14
 
 ### Added

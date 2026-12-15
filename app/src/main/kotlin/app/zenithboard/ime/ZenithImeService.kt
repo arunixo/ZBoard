@@ -9,6 +9,7 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +52,7 @@ import app.zenithboard.ui.keyboard.KeyboardUiState
 import app.zenithboard.ui.keyboard.KeyboardView
 import app.zenithboard.ui.media.MediaPanel
 import app.zenithboard.ui.media.MediaRepository
+import app.zenithboard.ui.theme.KeyboardColors
 import app.zenithboard.ui.theme.ThemeManager
 import app.zenithboard.ui.theme.toColor
 import app.zenithboard.voice.VoiceInputManager
@@ -346,63 +348,88 @@ class ZenithImeService : InputMethodService() {
                 },
                 pack = pack ?: BuiltinLayouts.english,
             )
-            when (val outcome = voiceState) {
-                VoiceState.Listening, VoiceState.Processing ->
-                    VoiceOverlay(
-                        state = outcome,
-                        level = level,
-                        onStop = { voice.stop() },
-                        onDismiss = { voice.cancel() },
-                        container = theme.colors.keyPressed.toColor(),
-                        content = theme.colors.keyText.toColor(),
-                        accent = theme.colors.accent.toColor(),
-                    )
+            VoiceLayer(
+                outcome = voiceState,
+                level = level,
+                current = current,
+                translationEnabled = userSettings.translationEnabled,
+                targetLanguage = userSettings.translationTargetLanguage,
+                colors = theme.colors,
+            )
+        }
+    }
 
-                is VoiceState.Finished ->
-                    LaunchedEffect(outcome, userSettings.translationEnabled) {
-                        if (!userSettings.translationEnabled && !translateNextVoice) {
-                            current?.commitWholeText(outcome.text)
-                        } else {
-                            // Null means the overlay now holds the result until the user resolves it.
-                            val direct =
-                                runCatching {
-                                    coordinator.process(
-                                        outcome.text,
-                                        userSettings.translationTargetLanguage,
-                                        translationEnabled = true,
-                                        fieldIncognito = current?.fieldIncognito ?: false,
-                                    )
-                                }.getOrElse { failure ->
-                                    // Translation is an add-on: on any fault the user still
-                                    // gets the raw transcript committed.
-                                    PrivacyGuard.logThrowable(TAG, "translation failed", failure)
-                                    outcome.text
-                                }
-                            if (direct != null) current?.commitWholeText(direct)
-                        }
-                        translateNextVoice = false
-                        voice.acknowledge()
-                    }
+    /**
+     * The voice layer drawn over the keys: the recording overlay while a session is
+     * live, the translation overlay while a result waits for the user, and the brief
+     * failure line when dictation refused. Everything fault-prone here is guarded — a
+     * translation fault still commits the raw transcript.
+     */
+    @Composable
+    private fun BoxScope.VoiceLayer(
+        outcome: VoiceState,
+        level: Float,
+        current: KeyboardController?,
+        translationEnabled: Boolean,
+        targetLanguage: String,
+        colors: KeyboardColors,
+    ) {
+        when (outcome) {
+            VoiceState.Listening, VoiceState.Processing ->
+                VoiceOverlay(
+                    state = outcome,
+                    level = level,
+                    onStop = { voice.stop() },
+                    onDismiss = { voice.cancel() },
+                    container = colors.keyPressed.toColor(),
+                    content = colors.keyText.toColor(),
+                    accent = colors.accent.toColor(),
+                )
 
-                is VoiceState.Failed -> {
-                    Text(
-                        text = failureMessage(outcome.failure),
-                        color = theme.colors.panelText.toColor(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier =
-                            Modifier
-                                .align(Alignment.BottomStart)
-                                .background(theme.colors.panelBackground.toColor())
-                                .padding(8.dp),
-                    )
-                    LaunchedEffect(outcome) {
-                        delay(FAILURE_DISPLAY_MILLIS)
-                        voice.acknowledge()
+            is VoiceState.Finished ->
+                LaunchedEffect(outcome, translationEnabled) {
+                    if (!translationEnabled && !translateNextVoice) {
+                        current?.commitWholeText(outcome.text)
+                    } else {
+                        // Null means the overlay now holds the result until the user resolves it.
+                        val direct =
+                            runCatching {
+                                coordinator.process(
+                                    outcome.text,
+                                    targetLanguage,
+                                    translationEnabled = true,
+                                    fieldIncognito = current?.fieldIncognito ?: false,
+                                )
+                            }.getOrElse { failure ->
+                                // Translation is an add-on: on any fault the user still
+                                // gets the raw transcript committed.
+                                PrivacyGuard.logThrowable(TAG, "translation failed", failure)
+                                outcome.text
+                            }
+                        if (direct != null) current?.commitWholeText(direct)
                     }
+                    translateNextVoice = false
+                    voice.acknowledge()
                 }
 
-                VoiceState.Idle -> Unit
+            is VoiceState.Failed -> {
+                Text(
+                    text = failureMessage(outcome.failure),
+                    color = colors.panelText.toColor(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomStart)
+                            .background(colors.panelBackground.toColor())
+                            .padding(8.dp),
+                )
+                LaunchedEffect(outcome) {
+                    delay(FAILURE_DISPLAY_MILLIS)
+                    voice.acknowledge()
+                }
             }
+
+            VoiceState.Idle -> Unit
         }
     }
 

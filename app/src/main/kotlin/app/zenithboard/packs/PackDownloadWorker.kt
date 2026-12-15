@@ -11,8 +11,8 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import app.zenithboard.engine.FileDictionarySource
 import app.zenithboard.engine.PredictiveEngine
-import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
