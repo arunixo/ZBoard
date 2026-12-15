@@ -46,11 +46,12 @@ class JankSamplerTest {
     fun `a good window between bad ones resets the streak`() {
         val sampler = JankSampler()
         jankyFrames().forEach(sampler::add)
-        sampler.shouldDegrade()
+        assertFalse(sampler.shouldDegrade())
         healthyFrames().forEach(sampler::add)
-        sampler.shouldDegrade()
+        // A healthy window clears the streak: the past bad window is forgotten.
+        assertFalse(sampler.shouldDegrade())
         jankyFrames().forEach(sampler::add)
-        sampler.shouldDegrade()
+        // And a single bad window after that is only the first offence again.
         assertFalse(sampler.shouldDegrade())
     }
 
