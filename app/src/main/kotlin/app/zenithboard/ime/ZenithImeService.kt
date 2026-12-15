@@ -39,6 +39,8 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.zenithboard.core.command.CommandRegistry
 import app.zenithboard.core.di.ApplicationScope
 import app.zenithboard.core.layout.LanguagePack
+import app.zenithboard.core.privacy.PrivacyGuard
+import app.zenithboard.engine.FieldContext
 import app.zenithboard.engine.PredictiveEngine
 import app.zenithboard.settings.SettingsRepository
 import app.zenithboard.settings.UserSettings
@@ -170,30 +172,80 @@ class ZenithImeService : InputMethodService() {
     ) {
         super.onStartInput(info, restarting)
         controller?.unbind()
+        currentEditor = null
         // The editor's hints and the owning app's privacy profile merge here, once,
-        // before anything can be typed into the field.
+        // before anything can be typed into the field. The connection can be null for
+        // some input starts; the editor tolerates it and every edit is simply refused.
         val field = detector.detect(info)
         val editor = InputConnectionEditor(currentInputConnection, info)
         currentEditor = editor
         controller =
-            controllerFactory.create(editor, field.context).also { created ->
-                created.onVoiceToggle = { toggleVoice() }
-                created.onCommand = { id, argument -> runCommand(id, argument) }
-                created.onOneHandedChange = { side -> applicationScope.launch { settings.setOneHanded(side) } }
+            runCatching {
+                controllerFactory.create(editor, field.context).also { created ->
+                    created.onVoiceToggle = { toggleVoice() }
+                    created.onCommand = { id, argument -> runCommand(id, argument) }
+                    created.onOneHandedChange = { side -> applicationScope.launch { settings.setOneHanded(side) } }
+                }
+            }.getOrElse {
+                PrivacyGuard.logThrowable(TAG, "controller creation failed; rebuilding", it)
+                controllerFactory.create(editor, field.context).also { created ->
+                    created.onVoiceToggle = { toggleVoice() }
+                    created.onCommand = { id, argument -> runCommand(id, argument) }
+                }
             }
     }
 
     override fun onFinishInput() {
         controller?.unbind()
         controller = null
+        currentEditor = null
         voice.cancel()
         super.onFinishInput()
     }
 
     override fun onDestroy() {
+        voice.release()
+        controller?.unbind()
+        controller = null
+        currentEditor = null
         viewOwner?.destroy()
         viewOwner = null
         super.onDestroy()
+    }
+
+    /**
+     * One guarded entry point for everything the view can do. An IME runs inside the
+     * app being typed into: an exception that escapes here crashes that app. Any fault
+     * in an advanced surface therefore puts the controller into Safe Mode — plain
+     * QWERTY, no panels — and the user keeps typing.
+     */
+    internal fun dispatchAction(controller: KeyboardController?, action: KeyboardAction) {
+        if (controller == null) return
+        runCatching { controller.handle(action) }
+            .onFailure { failure ->
+                PrivacyGuard.logThrowable(TAG, "keyboard action failed; entering safe mode", failure)
+                enterSafeMode(controller)
+            }
+    }
+
+    private fun enterSafeMode(faulted: KeyboardController?) {
+        // First chance: drop the advanced surfaces in place.
+        val recovered =
+            runCatching {
+                faulted?.enterSafeMode()
+                faulted != null
+            }.getOrDefault(false)
+        if (recovered) return
+        // Second chance: the controller itself is broken; rebuild it for the same field.
+        runCatching {
+            val context = faulted?.currentFieldContext ?: FieldContext(incognito = false, password = false)
+            faulted?.unbind()
+            controller =
+                controllerFactory.create(currentEditor ?: InputConnectionEditor(null, null), context).also { created ->
+                    created.onVoiceToggle = { toggleVoice() }
+                    created.onCommand = { id, argument -> runCommand(id, argument) }
+                }
+        }
     }
 
     /** The keyboard works inline; it never takes the whole screen in landscape. */
@@ -205,7 +257,7 @@ class ZenithImeService : InputMethodService() {
     ): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
             if (controller?.state?.value?.openPanel != null) {
-                controller?.handle(KeyboardAction.ClosePanel)
+                dispatchAction(controller, KeyboardAction.ClosePanel)
                 return true
             }
             if (voice.isActive) {
@@ -224,27 +276,31 @@ class ZenithImeService : InputMethodService() {
     private fun runCommand(
         id: String,
         argument: String,
-    ): Boolean {
-        val command = commandRegistry.command(id) ?: return false
-        val editor = currentEditor ?: return false
-        val executor =
-            CommandExecutor(
-                editor,
-                this,
-                object : CommandExecutor.Hooks {
-                    override fun openTranslation() {
-                        // Dictation follows, and its transcript goes through translation.
-                        translateNextVoice = true
-                        toggleVoice()
-                    }
+    ): Boolean =
+        runCatching {
+            val command = commandRegistry.command(id) ?: return@runCatching false
+            val editor = currentEditor ?: return@runCatching false
+            val executor =
+                CommandExecutor(
+                    editor,
+                    this,
+                    object : CommandExecutor.Hooks {
+                        override fun openTranslation() {
+                            // Dictation follows, and its transcript goes through translation.
+                            translateNextVoice = true
+                            toggleVoice()
+                        }
 
-                    override fun toggleVoice() {
-                        this@ZenithImeService.toggleVoice()
-                    }
-                },
-            )
-        return executor.run(command, argument)
-    }
+                        override fun toggleVoice() {
+                            this@ZenithImeService.toggleVoice()
+                        }
+                    },
+                )
+            executor.run(command, argument)
+        }.getOrElse { failure ->
+            PrivacyGuard.logThrowable(TAG, "command '$id' failed", failure)
+            false
+        }
 
     @Composable
     private fun KeyboardContent() {
@@ -277,7 +333,7 @@ class ZenithImeService : InputMethodService() {
             KeyboardView(
                 theme = theme,
                 state = keyboard,
-                onAction = { action -> current?.handle(action) },
+                onAction = { action -> dispatchAction(current, action) },
                 mediaPanel = { kind ->
                     MediaPanel(
                         kind = kind,
@@ -285,7 +341,7 @@ class ZenithImeService : InputMethodService() {
                         fieldIncognito = current?.fieldIncognito ?: false,
                         colors = theme.colors,
                         iconPack = IconPacks.byId(theme.iconPackId),
-                        onAction = { action -> current?.handle(action) },
+                        onAction = { action -> dispatchAction(current, action) },
                     )
                 },
                 pack = pack ?: BuiltinLayouts.english,
@@ -309,12 +365,19 @@ class ZenithImeService : InputMethodService() {
                         } else {
                             // Null means the overlay now holds the result until the user resolves it.
                             val direct =
-                                coordinator.process(
-                                    outcome.text,
-                                    userSettings.translationTargetLanguage,
-                                    translationEnabled = true,
-                                    fieldIncognito = current?.fieldIncognito ?: false,
-                                )
+                                runCatching {
+                                    coordinator.process(
+                                        outcome.text,
+                                        userSettings.translationTargetLanguage,
+                                        translationEnabled = true,
+                                        fieldIncognito = current?.fieldIncognito ?: false,
+                                    )
+                                }.getOrElse { failure ->
+                                    // Translation is an add-on: on any fault the user still
+                                    // gets the raw transcript committed.
+                                    PrivacyGuard.logThrowable(TAG, "translation failed", failure)
+                                    outcome.text
+                                }
                             if (direct != null) current?.commitWholeText(direct)
                         }
                         translateNextVoice = false
@@ -345,5 +408,6 @@ class ZenithImeService : InputMethodService() {
 
     private companion object {
         const val FAILURE_DISPLAY_MILLIS = 2_500L
+        const val TAG = "ZenithIme"
     }
 }

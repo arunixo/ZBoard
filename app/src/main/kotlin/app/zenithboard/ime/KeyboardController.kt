@@ -107,6 +107,29 @@ class KeyboardController(
         _state.update { it.copy(hackerMode = developerMode, oneHanded = oneHanded) }
     }
 
+    /**
+     * Safe Mode: the advanced surfaces (hacker mode's function row, the command palette,
+     * the media panels, a pending translation) are dropped and the keyboard falls back to
+     * the plain QWERTY page. Called when one of them threw, so the user keeps a working
+     * keyboard even after a fault instead of a dead one.
+     */
+    fun enterSafeMode() {
+        ctrlArmed = false
+        altArmed = false
+        pendingWord.setLength(0)
+        _state.update {
+            it.copy(
+                hackerMode = false,
+                openPanel = null,
+                paletteOpen = false,
+                pendingTranslation = null,
+                voiceListening = false,
+                ctrlArmed = false,
+                altArmed = false,
+            )
+        }
+    }
+
     /** Offers a transcript translation to the overlay (or clears it). */
     fun setPendingTranslation(result: TranslationResult?) {
         _state.update { if (it.pendingTranslation == result) it else it.copy(pendingTranslation = result) }
@@ -154,6 +177,9 @@ class KeyboardController(
 
     /** True while the edited field is marked private; cloud features need the user's explicit opt-in there. */
     val fieldIncognito: Boolean get() = fieldContext.incognito
+
+    /** The flags the controller bound with; the service reads them to rebuild a broken controller. */
+    val currentFieldContext: FieldContext get() = fieldContext
 
     fun handle(action: KeyboardAction) {
         when (action) {
@@ -349,7 +375,9 @@ class KeyboardController(
         keyCenters: Map<Char, Pair<Float, Float>>,
         addSpace: Boolean,
     ) {
-        val word = glide.decode(points, keyCenters).firstOrNull() ?: return
+        val word =
+            runCatching { glide.decode(points, keyCenters).firstOrNull() }
+                .getOrDefault(null) ?: return
         val typed = TextRules.currentWordPrefix(editor.textBeforeCursor().orEmpty())
         if (typed.isNotBlank() && !editor.deleteBeforeCursor(typed.length)) return
         val matched = if (typed.isBlank()) word else TextRules.matchCapitalization(word, typed)
@@ -421,25 +449,31 @@ class KeyboardController(
         }
         suggestionsJob =
             scope.launch {
-                val before = editor.textBeforeCursor().orEmpty()
-                val typed = TextRules.currentWordPrefix(before)
-                // A private field gives the engine the word being typed and nothing that came before it,
-                // so it can complete that word but cannot predict a next word from the field's text.
-                val context = if (learning) TextRules.previousWords(before, CONTEXT_WORDS) else emptyList()
-                val shown =
-                    if (!learning && typed.isBlank()) {
-                        emptyList()
-                    } else {
-                        suggestions.suggestions(typed, context).map { candidate ->
-                            when {
-                                typed.isBlank() || candidate.kind == SuggestionKind.NEXT_WORD -> candidate.text
-                                else -> TextRules.matchCapitalization(candidate.text, typed)
+                // A fault in the suggestion engine must never take the keyboard down:
+                // the worst outcome is an empty bar, which is exactly what this publishes.
+                runCatching {
+                    val before = editor.textBeforeCursor().orEmpty()
+                    val typed = TextRules.currentWordPrefix(before)
+                    // A private field gives the engine the word being typed and nothing that came before it,
+                    // so it can complete that word but cannot predict a next word from the field's text.
+                    val context = if (learning) TextRules.previousWords(before, CONTEXT_WORDS) else emptyList()
+                    val shown =
+                        if (!learning && typed.isBlank()) {
+                            emptyList()
+                        } else {
+                            suggestions.suggestions(typed, context).map { candidate ->
+                                when {
+                                    typed.isBlank() || candidate.kind == SuggestionKind.NEXT_WORD -> candidate.text
+                                    else -> TextRules.matchCapitalization(candidate.text, typed)
+                                }
                             }
                         }
+                    publishTypingState(shown, EmojiSuggester.suggest(before))
+                    if (shown.isNotEmpty()) {
+                        analytics.track(AnalyticsEvent.SUGGESTION_SHOWN, mapOf(AnalyticsDimension.COUNT to shown.size.toLong()))
                     }
-                publishTypingState(shown, EmojiSuggester.suggest(before))
-                if (shown.isNotEmpty()) {
-                    analytics.track(AnalyticsEvent.SUGGESTION_SHOWN, mapOf(AnalyticsDimension.COUNT to shown.size.toLong()))
+                }.onFailure {
+                    publishTypingState(emptyList(), emptyList())
                 }
             }
     }

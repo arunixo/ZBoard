@@ -78,17 +78,23 @@ class SystemSpeechEngine(private val context: Context, private val preferOffline
                     continuation.invokeOnCancellation { active.cancel() }
                 }
             } finally {
+                // The recognizer service is a separate process: on some vendor builds
+                // stopListening/cancel throw when the session already ended, and destroy
+                // throws when called twice. None of that may escape — the session result
+                // (or its cancellation) matters, the teardown result does not.
+                runCatching { active.stopListening() }
+                runCatching { active.cancel() }
+                runCatching { active.destroy() }
                 recognizer = null
-                active.stopListening()
-                active.cancel()
-                active.destroy()
             }
         }
 
     /** Ends the utterance; the service then delivers its final result. */
     override fun stop() {
         val active = recognizer ?: return
-        mainHandler.post { if (recognizer === active) active.stopListening() }
+        mainHandler.post {
+            if (recognizer === active) runCatching { active.stopListening() }
+        }
     }
 
     private fun recognizerIntent(): android.content.Intent =

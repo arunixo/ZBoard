@@ -246,6 +246,7 @@ class VoiceInputManagerTest {
         private val result: String = "hello from engine",
         private val failure: SpeechException? = null,
         private val hang: Boolean = false,
+        private val processes: Boolean = false,
     ) : SpeechEngine {
         /** Completed as soon as [listen] is entered, so tests can wait for a real session. */
         val started = CompletableDeferred<Unit>()
@@ -258,6 +259,7 @@ class VoiceInputManagerTest {
             incognitoSeen = fieldIncognito
             started.complete(Unit)
             observer.onLevel(0.5f)
+            if (processes) observer.onProcessing()
             if (hang) suspendCancellableCoroutine<Unit> { }
             failure?.let { throw it }
             return result
@@ -429,6 +431,32 @@ class VoiceInputManagerTest {
 
         assertTrue(manager.isActive)
         assertEquals(1, device.listens)
+        manager.cancel()
+    }
+
+    @Test
+    fun speakingAgainWhileTheLastTranscriptIsProcessingBargesIn() = runTest {
+        val settings = testRepository(folder.newFolder())
+        // The first session finishes recording and moves to Processing, where it hangs.
+        val device = FakeEngine(processes = true, hang = true)
+        val manager = manager(settings, RecordingHttp(settings), device, FakeEngine())
+        manager.start(fieldIncognito = false)
+        device.started.await()
+        advanceUntilIdle()
+        assertEquals(VoiceState.Processing, manager.state.value)
+
+        // A new start while processing is a barge-in: the stale session is replaced by a
+        // fresh one — the engine is entered again and the keyboard is back in flight,
+        // not wedged in the old session.
+        manager.start(fieldIncognito = false)
+        withContext(Dispatchers.Default) { delay(150) }
+
+        assertEquals(2, device.listens)
+        assertTrue(manager.isActive)
+        assertTrue(
+            "expected an active replacement session, got ${manager.state.value}",
+            manager.state.value is VoiceState.Listening || manager.state.value is VoiceState.Processing,
+        )
         manager.cancel()
     }
 }

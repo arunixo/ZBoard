@@ -1,6 +1,7 @@
 package app.zenithboard.ime
 
 import android.text.InputType
+import app.zenithboard.core.layout.OneHandedSide
 import app.zenithboard.core.privacy.AnalyticsDimension
 import app.zenithboard.core.privacy.AnalyticsEvent
 import app.zenithboard.core.privacy.AnalyticsGate
@@ -297,6 +298,29 @@ class KeyboardControllerTest {
         runCurrent()
 
         assertEquals(listOf("hello", "help"), controller.state.value.suggestions)
+    }
+
+    @Test
+    fun safeModeDropsTheAdvancedSurfacesAndKeepsTypingWorking() = runTest {
+        val (editor, _, _, controller) = newController()
+        controller.bind(FieldContext(incognito = false, password = false))
+        controller.setUiConfiguration(developerMode = true, oneHanded = OneHandedSide.NONE)
+        controller.handle(KeyboardAction.TogglePalette)
+        controller.handle(KeyboardAction.OpenPanel(app.zenithboard.ui.keyboard.MediaKind.EMOJI))
+        assertTrue(controller.state.value.paletteOpen)
+        assertEquals(app.zenithboard.ui.keyboard.MediaKind.EMOJI, controller.state.value.openPanel)
+        assertTrue(controller.state.value.hackerMode)
+
+        // A fault in an advanced surface calls this; the plain QWERTY page must remain.
+        controller.enterSafeMode()
+
+        assertFalse(controller.state.value.paletteOpen)
+        assertEquals(null, controller.state.value.openPanel)
+        assertFalse(controller.state.value.hackerMode)
+        assertFalse(controller.state.value.voiceListening)
+
+        controller.handle(KeyboardAction.Type("k"))
+        assertEquals("k", editor.before)
     }
 
     private data class Harness(

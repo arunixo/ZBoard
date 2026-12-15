@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +23,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.zenithboard.core.gesture.GestureConfig
 import app.zenithboard.core.gesture.GestureEvent
 import app.zenithboard.core.gesture.GestureZone
 import app.zenithboard.core.gesture.PointerSample
@@ -64,11 +69,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 
 private val StripHeight = 44.dp
-private val KeyHeight = 52.dp
-private val KeyGap = 5.dp
+private val KeyHeight = 72.dp
+private val KeyGap = 6.dp
 private val RowGap = 7.dp
 private val SidePadding = 4.dp
-private val KeyCornerRadius = 6.dp
+private val KeyCornerRadius = 12.dp
 private val PopupCell = 40.dp
 private val PopupHeight = 54.dp
 private const val SUGGESTION_SLOTS = 3
@@ -76,6 +81,11 @@ private const val LONG_PRESS_MILLIS = 380L
 private const val PRESS_ANIMATION_MILLIS = 70
 private const val CURSOR_STEP_DIVISOR = 9f
 private const val ONE_HANDED_FRACTION = 0.86f
+
+/** Gesture thresholds in dp, converted to px once per layout (see GestureConfig). */
+private const val GESTURE_TOUCH_SLOP = 8
+private const val GESTURE_MIN_SWIPE = 24
+private const val GESTURE_MIN_GLIDE = 20
 
 /**
  * The whole keyboard: a tool and suggestion strip over four rows of keys.
@@ -174,7 +184,7 @@ private fun DockStrip(
 private fun togglePanel(kind: MediaKind, open: MediaKind?) =
     if (open == kind) KeyboardAction.ClosePanel else KeyboardAction.OpenPanel(kind)
 
-/** Microphone, emoji and GIF keys on the left, three suggestions filling the rest. */
+/** Microphone, emoji and GIF keys on the left, then the suggestions in a scrollable strip. */
 @Composable
 private fun ToolStrip(colors: KeyboardColors, iconPack: IconPack, state: KeyboardUiState, onAction: (KeyboardAction) -> Unit) {
     Row(
@@ -191,34 +201,53 @@ private fun ToolStrip(colors: KeyboardColors, iconPack: IconPack, state: Keyboar
             onAction(togglePanel(MediaKind.GIF, state.openPanel))
         }
         Box(Modifier.width(1.dp).height(22.dp).background(colors.divider.toColor()))
-        for (index in 0 until SUGGESTION_SLOTS) {
-            // Context reactions replace the word suggestions while the text calls for them.
-            val reaction = state.reactions.getOrNull(index)
-            val text = reaction ?: state.suggestions.getOrNull(index).orEmpty()
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        enabled = text.isNotEmpty(),
-                    ) {
-                        if (reaction != null) onAction(KeyboardAction.Type(reaction)) else onAction(KeyboardAction.SelectSuggestion(index))
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = text,
-                    color = colors.stripText.toColor(),
-                    fontSize = 15.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        // Context reactions replace the word suggestions while the text calls for them.
+        val entries =
+            remember(state.reactions, state.suggestions) {
+                if (state.reactions.isNotEmpty()) {
+                    state.reactions.take(SUGGESTION_SLOTS).map { SuggestionEntry(it, isReaction = true) }
+                } else {
+                    state.suggestions.take(SUGGESTION_SLOTS).map { SuggestionEntry(it, isReaction = false) }
+                }
+            }
+        val currentOnAction by rememberUpdatedState(onAction)
+        // A LazyRow: long words can overflow the strip and scroll; keys are the entry
+        // texts, so a refresh that changes one suggestion does not recompose the others.
+        LazyRow(
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            contentPadding = PaddingValues(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            itemsIndexed(entries, key = { _, entry -> entry.text + entry.isReaction }) { index, entry ->
+                Box(
+                    modifier = Modifier
+                        .widthIn(min = 96.dp, max = 150.dp)
+                        .fillMaxHeight()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            enabled = entry.text.isNotEmpty(),
+                        ) {
+                            if (entry.isReaction) currentOnAction(KeyboardAction.Type(entry.text))
+                            else currentOnAction(KeyboardAction.SelectSuggestion(index))
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = entry.text,
+                        color = colors.stripText.toColor(),
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
 }
+
+/** One tappable entry of the suggestion strip: a word suggestion or a context reaction. */
+private data class SuggestionEntry(val text: String, val isReaction: Boolean)
 
 @Composable
 private fun RowScope.ToolKey(icon: KeyboardIcon, tint: Long, iconPack: IconPack, onClick: () -> Unit) {
@@ -291,13 +320,23 @@ private fun KeyArea(
         val currentOnAction by rememberUpdatedState(onAction)
         val popupCell = with(density) { PopupCell.toPx() }
         val popupHeight = with(density) { PopupHeight.toPx() }
+        // Gesture thresholds are authored in dp and converted once per layout, so the
+        // same flick counts as a word deletion on every screen density.
+        val gestureConfig =
+            remember(density, rowHeight) {
+                GestureConfig(
+                    touchSlop = with(density) { GESTURE_TOUCH_SLOP.dp.toPx() },
+                    minSwipeDistance = with(density) { GESTURE_MIN_SWIPE.dp.toPx() },
+                    minGlideDistance = with(density) { GESTURE_MIN_GLIDE.dp.toPx() },
+                )
+            }
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(layout) {
                     awaitEachGesture {
-                        trackGesture(layout, popupCell, popupHeight, pressed, popup) { tracked ->
+                        trackGesture(layout, gestureConfig, popupCell, popupHeight, pressed, popup) { tracked ->
                             for (action in tracked.toActions(layout, keyCenters, currentShiftOn)) currentOnAction(action)
                         }
                     }
@@ -403,6 +442,7 @@ private fun glideAction(trace: List<PointerSample>, keyCenters: Map<Char, Pair<F
 @Suppress("NestedBlockDepth")
 private suspend fun AwaitPointerEventScope.trackGesture(
     layout: BuiltLayout,
+    config: GestureConfig,
     popupCell: Float,
     popupHeight: Float,
     pressed: MutableState<String?>,
@@ -410,7 +450,7 @@ private suspend fun AwaitPointerEventScope.trackGesture(
     onTracked: (TrackedEvent) -> Unit,
 ) {
     val down = awaitFirstDown(requireUnconsumed = false)
-    val detector = SwipeGestureDetector()
+    val detector = SwipeGestureDetector(config)
     var position = down.position
     var eventTime = down.uptimeMillis
     detector.onDown(PointerSample(position.x, position.y, eventTime), zoneOf(layout, position.x, position.y))

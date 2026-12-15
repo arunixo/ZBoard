@@ -10,9 +10,11 @@ import app.zenithboard.core.privacy.AnalyticsGate
 import app.zenithboard.engine.FieldContext
 import app.zenithboard.engine.PredictiveEngine
 import app.zenithboard.engine.Suggestion
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import app.zenithboard.core.privacy.PrivacyGuard
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -21,20 +23,28 @@ import javax.inject.Singleton
  * over when the field gained focus. The connection belongs to the field's process, so
  * each call is a small IPC; the keyboard reads at most [MAX_PEEK] characters behind the
  * cursor and only when it must (after an edit, to update shift and suggestions).
+ *
+ * Every call is wrapped: the connection can be null (the framework hands out no
+ * connection for some input starts) and it can die between two calls (the host process
+ * was killed, or the field moved on). Both cases surface as an exception from the
+ * binder — an IME that lets that escape crashes the app being typed into, so instead
+ * the editor reports a refused operation and the keyboard carries on.
  */
 class InputConnectionEditor(
     private val connection: InputConnection?,
     private val info: EditorInfo?,
 ) : TextEditor {
-    override fun textBeforeCursor(maxChars: Int): String? = connection?.getTextBeforeCursor(maxChars, 0)?.toString()
+    override fun textBeforeCursor(maxChars: Int): String? =
+        runCatching { connection?.getTextBeforeCursor(maxChars, 0)?.toString() }.getOrNull()
 
     override fun commit(text: String) {
-        if (text.isNotEmpty()) connection?.commitText(text, 1)
+        if (text.isEmpty()) return
+        runCatching { connection?.commitText(text, 1) }
     }
 
     override fun deleteBeforeCursor(count: Int): Boolean {
         if (count <= 0) return false
-        return connection?.deleteSurroundingText(count, 0) ?: false
+        return runCatching { connection?.deleteSurroundingText(count, 0) == true }.getOrDefault(false)
     }
 
     override fun deleteWordBeforeCursor(): Boolean {
@@ -49,31 +59,37 @@ class InputConnectionEditor(
      * [InputConnection.commitText] and needs no access to the field's full text.
      */
     override fun moveCursor(steps: Int) {
-        if (steps == 0 || connection == null) return
+        if (steps == 0) return
+        val open = connection ?: return
         val newCursorPosition = if (steps > 0) steps + 1 else steps
-        connection.commitText("", newCursorPosition)
+        runCatching { open.commitText("", newCursorPosition) }
     }
 
     override fun performEditorAction() {
         val action = info?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)
         if (action != null && action != EditorInfo.IME_ACTION_UNSPECIFIED && action != EditorInfo.IME_ACTION_NONE) {
-            connection?.performEditorAction(action)
+            runCatching { connection?.performEditorAction(action) }
             return
         }
         // No action declared: behave like a hardware Enter key.
-        connection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
-        connection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+        runCatching {
+            connection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+            connection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+        }
     }
 
     override fun sendKey(keyCode: Int, metaState: Int): Boolean {
         val open = connection ?: return false
         val time = SystemClock.uptimeMillis()
-        open.sendKeyEvent(KeyEvent(time, time, KeyEvent.ACTION_DOWN, keyCode, 0, metaState))
-        open.sendKeyEvent(KeyEvent(time + 1, time + 1, KeyEvent.ACTION_UP, keyCode, 0, metaState))
-        return true
+        return runCatching {
+            open.sendKeyEvent(KeyEvent(time, time, KeyEvent.ACTION_DOWN, keyCode, 0, metaState))
+            open.sendKeyEvent(KeyEvent(time + 1, time + 1, KeyEvent.ACTION_UP, keyCode, 0, metaState))
+            true
+        }.getOrDefault(false)
     }
 
-    override fun contextMenuAction(action: Int): Boolean = connection?.performContextMenuAction(action) ?: false
+    override fun contextMenuAction(action: Int): Boolean =
+        runCatching { connection?.performContextMenuAction(action) == true }.getOrDefault(false)
 
     override fun selectedText(): String? = runCatching { connection?.getSelectedText(0)?.toString() }.getOrNull()
 }
@@ -135,7 +151,12 @@ class KeyboardControllerFactory
             editor: TextEditor,
             context: FieldContext,
         ): KeyboardController {
-            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+            // The handler keeps a fault inside one session from reaching the process
+            // level; the service's Safe Mode logic handles the recovery.
+            val handler = CoroutineExceptionHandler { _, failure ->
+                PrivacyGuard.logThrowable("ZenithController", "unhandled controller fault", failure)
+            }
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + handler)
             return KeyboardController(editor, suggestions, glide, analytics, scope).also { it.bind(context) }
         }
     }

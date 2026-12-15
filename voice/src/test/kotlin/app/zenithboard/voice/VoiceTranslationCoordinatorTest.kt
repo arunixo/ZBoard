@@ -2,8 +2,11 @@ package app.zenithboard.voice
 
 import app.zenithboard.core.translate.TranslationEngine
 import app.zenithboard.core.translate.TranslationResult
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,6 +16,8 @@ class VoiceTranslationCoordinatorTest {
     private class FakeEngine(override val isLocal: Boolean) : TranslationEngine {
         var answer: TranslationResult? = null
         var lastFieldIncognito: Boolean? = null
+        var inFlight = 0
+        var overlapSeen = false
 
         override suspend fun translate(
             text: String,
@@ -21,6 +26,10 @@ class VoiceTranslationCoordinatorTest {
             fieldIncognito: Boolean,
         ): TranslationResult? {
             lastFieldIncognito = fieldIncognito
+            inFlight++
+            if (inFlight > 1) overlapSeen = true
+            delay(20)
+            inFlight--
             return answer?.copy(original = text)
         }
     }
@@ -88,5 +97,17 @@ class VoiceTranslationCoordinatorTest {
         coordinator.process(bengali, "en", translationEnabled = true, fieldIncognito = false)
         coordinator.resolve()
         assertNull(coordinator.pending.value)
+    }
+
+    @Test
+    fun concurrentProcessCallsAreSerialisedSoABargeInCannotRaceTheOverlay() = runTest {
+        local.answer = TranslationResult("x", "thanks", "bn", "en", true)
+        val first = launch { coordinator.process(bengali, "en", translationEnabled = true, fieldIncognito = false) }
+        val second = launch { coordinator.process(bengali, "en", translationEnabled = true, fieldIncognito = false) }
+        first.join()
+        second.join()
+        // The coordinator holds a mutex: the second translation waits for the first, so
+        // the two engine calls never interleave and the overlay never races itself.
+        assertFalse("the two translation passes overlapped", local.overlapSeen)
     }
 }

@@ -50,7 +50,12 @@ class VoiceInputManager
 
         /** Starts a session for the field being edited; ignored while another session runs. */
         fun start(fieldIncognito: Boolean) {
-            if (isActive) return
+            // One recording at a time: a second tap while listening is a no-op, the key
+            // toggles through [cancel] elsewhere. While the previous transcript is still
+            // being processed, however, a new start is a "barge-in": the stale session is
+            // abandoned so the microphone is free again instead of staying stuck.
+            if (_state.value is VoiceState.Listening) return
+            if (_state.value is VoiceState.Processing) cancel()
             _level.value = 0f
             _state.value = VoiceState.Listening
             session = scope.launch {
@@ -97,6 +102,15 @@ class VoiceInputManager
             session = null
             _level.value = 0f
             _state.value = VoiceState.Idle
+        }
+
+        /**
+         * Releases everything voice holds. Called when the input method service is
+         * destroyed: the recognizers are told to stop and the session job is dropped, so
+         * no recorder can outlive the keyboard that started it.
+         */
+        fun release() {
+            cancel()
         }
 
         /** Returns from Finished or Failed to Idle once the keyboard has shown the outcome. */

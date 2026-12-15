@@ -1,15 +1,18 @@
 package app.zenithboard.languages
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.zenithboard.engine.FileDictionarySource
-import app.zenithboard.engine.PredictiveEngine
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import app.zenithboard.ime.PackInstaller
 import app.zenithboard.packs.InstalledPack
 import app.zenithboard.packs.LanguagePackManager
+import app.zenithboard.packs.PackDownloadWorker
 import app.zenithboard.packs.PackEntry
 import app.zenithboard.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,14 +20,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** Bridges the Language Store screen with the pack manager and the live dictionary. */
+/** Bridges the Language Store screen with the pack pipeline and the live dictionary. */
 @HiltViewModel
 class LanguagesViewModel
     @Inject
     constructor(
         private val manager: LanguagePackManager,
         private val settings: SettingsRepository,
-        private val engine: PredictiveEngine,
+        @ApplicationContext private val context: Context,
     ) : ViewModel() {
 
         data class StoreState(
@@ -38,8 +41,11 @@ class LanguagesViewModel
         private val _state = MutableStateFlow<StoreState?>(null)
         val state: StateFlow<StoreState?> = _state.asStateFlow()
 
+        private val workManager = WorkManager.getInstance(context)
+
         init {
             refresh()
+            observePackWork()
         }
 
         fun refresh() {
@@ -54,24 +60,29 @@ class LanguagesViewModel
             }
         }
 
+        /**
+         * Queues the download with WorkManager: it survives the screen, waits for a
+         * network on its own and retries with backoff; the worker also hot-loads the
+         * words into the live dictionary when the install lands.
+         */
         fun install(entry: PackEntry) {
+            PackDownloadWorker.enqueue(context, entry)
+            _state.update { it?.copy(busy = true, message = null) }
+        }
+
+        /** Tracks the queued downloads so the store reflects them without polling. */
+        private fun observePackWork() {
             viewModelScope.launch {
-                _state.update { it?.copy(busy = true, message = null) }
-                val result =
-                    runCatching {
-                        val installed = manager.install(entry)
-                        // Hot-load: the words join the live trie without any restart.
-                        engine.installDictionary(FileDictionarySource(installed.dictionaryFile()))
-                        installed
+                workManager.getWorkInfosByTagFlow(PackDownloadWorker.TAG).collect { infos ->
+                    val running = infos.any { !it.state.isFinished }
+                    val failure = infos.lastOrNull { it.state == WorkInfo.State.FAILED }
+                    _state.update {
+                        it?.copy(
+                            busy = running,
+                            message = failure?.outputData?.getString(PackDownloadWorker.KEY_ERROR),
+                        )
                     }
-                _state.update {
-                    result.fold(
-                        onSuccess = {
-                                pack ->
-                            it?.copy(busy = false, installed = manager.installedPacks().let { _ -> it.installed + pack })
-                        },
-                        onFailure = { failure -> it?.copy(busy = false, message = failure.message ?: "The download failed") },
-                    )
+                    if (infos.isNotEmpty() && !running) refresh()
                 }
             }
         }
