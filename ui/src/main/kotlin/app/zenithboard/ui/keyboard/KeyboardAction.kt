@@ -118,4 +118,6 @@ data class KeyboardUiState(
     val reactions: List<String> = emptyList(),
     /** A transcript awaiting accept/edit (the translation overlay); null shows the keys. */
     val pendingTranslation: TranslationResult? = null,
+    /** Whether key presses tick the vibration motor (the user's setting, per session). */
+    val hapticsEnabled: Boolean = true,
 )

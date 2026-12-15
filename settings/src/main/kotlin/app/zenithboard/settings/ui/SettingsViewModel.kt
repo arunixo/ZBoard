@@ -56,6 +56,7 @@ class SettingsViewModel
         suspend fun setApiKey(kind: ApiKeyKind, value: String) = repository.setApiKey(kind, value)
 
         fun setDeveloperMode(enabled: Boolean) = viewModelScope.launch { repository.setDeveloperMode(enabled) }
+        fun setHapticsEnabled(enabled: Boolean) = viewModelScope.launch { repository.setHapticsEnabled(enabled) }
 
         fun setOneHanded(side: OneHandedSide) = viewModelScope.launch { repository.setOneHanded(side) }
 

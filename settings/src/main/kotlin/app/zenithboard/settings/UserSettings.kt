@@ -42,6 +42,8 @@ data class UserSettings(
     val languagePackCdnUrl: String? = null,
     /** Package name to PrivacyProfile id; the user's app-by-app privacy overrides. */
     val packageProfiles: Map<String, String> = emptyMap(),
+    /** Ticks the vibration motor on key touch-down; the system keyboard-tap feedback. */
+    val hapticsEnabled: Boolean = true,
 ) {
     val isProxyConfigured: Boolean
         get() = !proxyUrl.isNullOrBlank()

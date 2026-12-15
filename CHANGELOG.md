@@ -3,6 +3,42 @@
 All notable changes to ZenithBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.1.0] - 2026-12-15
+
+### Added
+
+- **Hacker Mode as a state machine.** `HackerModeController` owns the layout mode —
+  the hacker function row and the one-handed dock are now orthogonal switches with a
+  typed state, and the Command Palette's grammar (optional slash, case-insensitive ids,
+  arguments only where they mean something) lives beside it. Terminal-only commands
+  (`/screenshot`, `/open`) stay hidden from the palette in Standard mode. Mode changes
+  never restart the service.
+- **A typed privacy decision.** `PrivacyContextEngine` publishes the merged field+app
+  privacy (`PrivacyDecision`: tier, learning, suggestions, context words, cloud) to a
+  session `PrivacyStateFlow` at every field bind; consumers read one flow instead of
+  re-deriving the state. The merge keeps its min-semantics: a source can only add
+  privacy, never remove it.
+- **Haptics.** Key presses tick the vibration motor with the system's keyboard-tap
+  feedback, on touch-down, behind a new "Key vibration" setting (on by default).
+- **Low-end device degradation.** `PerformanceOptimizer` watches rendered frames
+  through a Choreographer loop (`JankSampler`, pure and unit-tested): when a device
+  proves a p95 frame time over 24 ms for two consecutive windows, key animations snap
+  to their end state for the rest of the session. OEM-flagged low-RAM devices start
+  snapped.
+- **Memory pressure handling.** `ZenithCoreService` (the new hardened service base)
+  forwards `onTrimMemory`/`onLowMemory` into the optimizer, which cancels pending
+  warm-up work and resets derived session state before the system escalates.
+- **A dictation pipeline facade.** `VoiceTranslationPipeline` is the single door for
+  voice sessions: session policy decided once per session (`resolveSessionPolicy` —
+  local-first, cloud only with a key and an open field or the explicit opt-in),
+  guarded lifecycle, `pauseForHost()` releasing capture when the input view goes away.
+
+### Changed
+
+- **R8 is back on** with a codebase-specific keep-rule set; the release users install
+  is shrunk and resource-trimmed again while every feature stays intact.
+- `versionCode 4`, `versionName 2.1.0`.
+
 ## [2.0.1] - 2026-12-15
 
 ### Fixed

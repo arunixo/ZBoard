@@ -1,6 +1,8 @@
 package app.zenithboard.ui.keyboard
 
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,6 +45,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -106,6 +109,9 @@ fun KeyboardView(
     modifier: Modifier = Modifier,
     mediaPanel: (@Composable (MediaKind) -> Unit)? = null,
     pack: LanguagePack = BuiltinLayouts.english,
+    // The performance optimizer's verdict: false snaps key transitions instead of
+    // animating them, on devices that measured as unable to afford the frames.
+    animationsEnabled: Boolean = true,
 ) {
     val colors = theme.colors
     val iconPack = remember(theme.iconPackId) { IconPacks.byId(theme.iconPackId) }
@@ -129,7 +135,7 @@ fun KeyboardView(
                 )
 
             panel != null && mediaPanel != null -> mediaPanel(panel)
-            else -> KeyAreaDock(colors, iconPack, state, pack, onAction)
+            else -> KeyAreaDock(colors, iconPack, state, pack, onAction, animationsEnabled)
         }
     }
 }
@@ -142,14 +148,15 @@ private fun KeyAreaDock(
     state: KeyboardUiState,
     pack: LanguagePack,
     onAction: (KeyboardAction) -> Unit,
+    animationsEnabled: Boolean,
 ) {
     if (state.oneHanded == OneHandedSide.NONE) {
-        KeyArea(colors, iconPack, state, pack, onAction)
+        KeyArea(colors, iconPack, state, pack, onAction, animationsEnabled)
         return
     }
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         if (state.oneHanded == OneHandedSide.RIGHT) DockStrip(colors, state, onAction, Modifier.weight(1f))
-        Box(Modifier.weight(ONE_HANDED_FRACTION)) { KeyArea(colors, iconPack, state, pack, onAction) }
+        Box(Modifier.weight(ONE_HANDED_FRACTION)) { KeyArea(colors, iconPack, state, pack, onAction, animationsEnabled) }
         if (state.oneHanded == OneHandedSide.LEFT) DockStrip(colors, state, onAction, Modifier.weight(1f))
     }
 }
@@ -297,6 +304,7 @@ private fun KeyArea(
     state: KeyboardUiState,
     pack: LanguagePack,
     onAction: (KeyboardAction) -> Unit,
+    animationsEnabled: Boolean,
 ) {
     val rows =
         remember(state.hackerMode, state.symbolsPage, pack) {
@@ -309,6 +317,7 @@ private fun KeyArea(
             .height(KeyHeight * rows.size + RowGap * (rows.size - 1)),
     ) {
         val density = LocalDensity.current
+        val keyView = LocalView.current
         val rowHeight = with(density) { KeyHeight.toPx() }
         val keyGap = with(density) { KeyGap.toPx() }
         val rowGap = with(density) { RowGap.toPx() }
@@ -339,7 +348,21 @@ private fun KeyArea(
                 .fillMaxSize()
                 .pointerInput(layout) {
                     awaitEachGesture {
-                        trackGesture(layout, gestureConfig, popupCell, popupHeight, pressed, popup) { tracked ->
+                        trackGesture(
+                            layout,
+                            gestureConfig,
+                            popupCell,
+                            popupHeight,
+                            pressed,
+                            popup,
+                            onKeyDownHaptic = {
+                                // A tick on key touch-down, the system keyboard-tap
+                                // feedback; gated by the user's vibration setting. The
+                                // view is captured once in composition, the call itself
+                                // is plain.
+                                if (state.hapticsEnabled) keyView?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            },
+                        ) { tracked ->
                             for (action in tracked.toActions(layout, keyCenters, currentShiftOn)) currentOnAction(action)
                         }
                     }
@@ -358,6 +381,7 @@ private fun KeyArea(
                     altArmed = state.altArmed,
                     colors = colors,
                     iconPack = iconPack,
+                    animationsEnabled = animationsEnabled,
                     modifier = Modifier
                         .offset { IntOffset(cell.left.roundToInt(), cell.top.roundToInt()) }
                         .size(with(density) { cell.width.toDp() }, with(density) { cell.height.toDp() }),
@@ -450,6 +474,7 @@ private suspend fun AwaitPointerEventScope.trackGesture(
     popupHeight: Float,
     pressed: MutableState<String?>,
     popup: MutableState<LongPressPopup?>,
+    onKeyDownHaptic: () -> Unit,
     onTracked: (TrackedEvent) -> Unit,
 ) {
     val down = awaitFirstDown(requireUnconsumed = false)
@@ -459,6 +484,8 @@ private suspend fun AwaitPointerEventScope.trackGesture(
     detector.onDown(PointerSample(position.x, position.y, eventTime), zoneOf(layout, position.x, position.y))
     val downKey = keyAt(layout, position.x, position.y)
     pressed.value = downKey?.definition?.main
+    // The finger landed on a real key: that is the moment a keyboard ticks.
+    if (downKey != null) onKeyDownHaptic()
     // A key only arms the long-press popup while the finger stays inside it.
     var armedKey = downKey?.takeIf { it.definition.longPress.isNotEmpty() }
     var dragStepsSent = 0
@@ -538,6 +565,7 @@ private fun KeyCap(
     altArmed: Boolean,
     colors: KeyboardColors,
     iconPack: IconPack,
+    animationsEnabled: Boolean,
     modifier: Modifier,
 ) {
     val kind = cell.definition.kind()
@@ -548,9 +576,10 @@ private fun KeyCap(
         kind == KeyKind.CHARACTER -> colors.key
         else -> colors.functionKey
     }
+    // A degraded device gets an instant snap: the same visual end-state, no frames spent.
     val scale by animateFloatAsState(
         targetValue = if (isPressed) PRESSED_SCALE else 1f,
-        animationSpec = tween(PRESS_ANIMATION_MILLIS),
+        animationSpec = if (animationsEnabled) tween(PRESS_ANIMATION_MILLIS) else snap(),
         label = "keyPress",
     )
     Column(

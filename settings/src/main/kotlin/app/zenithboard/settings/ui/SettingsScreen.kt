@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.zenithboard.settings.ApiKeyKind
+import app.zenithboard.settings.UserSettings
 import app.zenithboard.settings.VoiceProcessingMode
 import kotlinx.coroutines.launch
 
@@ -119,6 +120,8 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                 viewModel.setDeveloperMode(it)
             }
 
+            FeedbackSection(current, viewModel)
+
             SectionTitle("Appearance")
             ChoiceRow("Theme", SettingsViewModel.THEME_CHOICES, current.themePresetId, viewModel::setThemePreset)
             SwitchRow("Dynamic colour", "Take the accent colours from the wallpaper on supported devices.", current.dynamicColor) {
@@ -135,6 +138,21 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             KeyField("GIF search key", current.gifApiKey, ApiKeyKind.GIF, viewModel)
             Spacer(Modifier.height(24.dp))
         }
+    }
+}
+
+@Composable
+private fun FeedbackSection(
+    current: UserSettings,
+    viewModel: SettingsViewModel,
+) {
+    SectionTitle("Feedback")
+    SwitchRow(
+        "Key vibration",
+        "A light tick on every key touch, following the system's keyboard-tap strength.",
+        current.hapticsEnabled,
+    ) {
+        viewModel.setHapticsEnabled(it)
     }
 }
 

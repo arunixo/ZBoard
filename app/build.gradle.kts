@@ -30,8 +30,8 @@ android {
         applicationId = "app.zenithboard"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "2.0.1"
+        versionCode = 4
+        versionName = "2.1.0"
     }
 
     signingConfigs {
@@ -48,12 +48,12 @@ android {
 
     buildTypes {
         release {
-            // R8 is off for the 2.0.1 crash-response build: the release assets are what
-            // users install, and a launch fault that only reproduces in the minified
-            // build cannot be debugged on a user device. Re-enable together with full
-            // keep rules once the crash reports from 2.0.1 are in.
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // R8 is back on for 2.1.0 with the full keep-rule set: the 2.0.1 crash
+            // response shipped unminified; from here on the release users install is
+            // shrunk again, and the rules cover every reflective surface the app
+            // actually has (the WorkManager worker, Hilt entry points, enums, metadata).
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }

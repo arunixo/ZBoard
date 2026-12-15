@@ -78,6 +78,7 @@ class KeyboardController(
     /** Layout-affecting settings, kept so a fresh field binds with them intact. */
     private var developerMode = false
     private var oneHandedSide = OneHandedSide.NONE
+    private var hapticsEnabled = true
 
     /** Hacker mode's sticky modifiers, waiting for the next letter. */
     private var ctrlArmed = false
@@ -97,14 +98,20 @@ class KeyboardController(
     /** Persists a one-handed change made from the dock strip. */
     var onOneHandedChange: ((OneHandedSide) -> Unit)? = null
 
-    /** Applies the layout-affecting settings; safe to call whenever settings change. */
+    /**
+     * Applies the layout-affecting settings; safe to call whenever settings change. The
+     * Hacker Mode controller decides the mode; the controller only carries it onto the
+     * state the view draws.
+     */
     fun setUiConfiguration(
         developerMode: Boolean,
         oneHanded: OneHandedSide,
+        hapticsEnabled: Boolean = true,
     ) {
         this.developerMode = developerMode
         this.oneHandedSide = oneHanded
-        _state.update { it.copy(hackerMode = developerMode, oneHanded = oneHanded) }
+        this.hapticsEnabled = hapticsEnabled
+        _state.update { it.copy(hackerMode = developerMode, oneHanded = oneHanded, hapticsEnabled = hapticsEnabled) }
     }
 
     /**
@@ -142,7 +149,8 @@ class KeyboardController(
         pendingWord.setLength(0)
         previousWord = wordBeforeCursor()
         refreshShift()
-        _state.value = KeyboardUiState(shiftOn = autoShift, hackerMode = developerMode, oneHanded = oneHandedSide)
+        _state.value =
+            KeyboardUiState(shiftOn = autoShift, hackerMode = developerMode, oneHanded = oneHandedSide, hapticsEnabled = hapticsEnabled)
         refreshSuggestions()
     }
 
@@ -158,7 +166,7 @@ class KeyboardController(
         onOneHandedChange = null
         ctrlArmed = false
         altArmed = false
-        _state.value = KeyboardUiState(hackerMode = developerMode, oneHanded = oneHandedSide)
+        _state.value = KeyboardUiState(hackerMode = developerMode, oneHanded = oneHandedSide, hapticsEnabled = hapticsEnabled)
     }
 
     /** The word before the cursor, the left half of the next pair the engine could learn. Not read in a private field. */

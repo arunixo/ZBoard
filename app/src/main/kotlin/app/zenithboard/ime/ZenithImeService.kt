@@ -2,7 +2,6 @@ package app.zenithboard.ime
 
 import android.app.WallpaperManager
 import android.content.Context
-import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.view.KeyEvent
 import android.view.View
@@ -38,13 +37,16 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.zenithboard.core.command.CommandRegistry
+import app.zenithboard.core.command.HackerModeController
 import app.zenithboard.core.di.ApplicationScope
 import app.zenithboard.core.layout.LanguagePack
 import app.zenithboard.core.privacy.PrivacyGuard
+import app.zenithboard.core.privacy.PrivacyStateFlow
 import app.zenithboard.engine.FieldContext
 import app.zenithboard.engine.PredictiveEngine
 import app.zenithboard.settings.SettingsRepository
 import app.zenithboard.settings.UserSettings
+import app.zenithboard.settings.VoiceProcessingMode
 import app.zenithboard.ui.icons.IconPacks
 import app.zenithboard.ui.keyboard.BuiltinLayouts
 import app.zenithboard.ui.keyboard.KeyboardAction
@@ -59,6 +61,7 @@ import app.zenithboard.voice.VoiceInputManager
 import app.zenithboard.voice.VoiceOverlay
 import app.zenithboard.voice.VoiceState
 import app.zenithboard.voice.VoiceTranslationCoordinator
+import app.zenithboard.voice.VoiceTranslationPipeline
 import app.zenithboard.voice.failureMessage
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -121,12 +124,14 @@ internal class InputViewLifecycleOwner(view: View) : LifecycleOwner, ViewModelSt
  * released with it, so nothing typed in one field carries over to the next.
  */
 @AndroidEntryPoint
-class ZenithImeService : InputMethodService() {
+class ZenithImeService : ZenithCoreService() {
     @Inject lateinit var controllerFactory: KeyboardControllerFactory
 
     @Inject lateinit var themeManager: ThemeManager
 
     @Inject lateinit var voice: VoiceInputManager
+
+    @Inject lateinit var pipeline: VoiceTranslationPipeline
 
     @Inject lateinit var media: MediaRepository
 
@@ -140,6 +145,12 @@ class ZenithImeService : InputMethodService() {
 
     @Inject lateinit var packInstaller: PackInstaller
 
+    @Inject lateinit var optimizer: PerformanceOptimizer
+
+    @Inject lateinit var hackerMode: HackerModeController
+
+    @Inject lateinit var privacyState: PrivacyStateFlow
+
     @Inject @ApplicationScope
     lateinit var applicationScope: CoroutineScope
 
@@ -149,19 +160,24 @@ class ZenithImeService : InputMethodService() {
     private var controller by mutableStateOf<KeyboardController?>(null)
     private var viewOwner: InputViewLifecycleOwner? = null
 
+    /** The latest settings snapshot, kept so voice routing never blocks on a collect. */
+    private var latestSettings by mutableStateOf(UserSettings())
+
     override fun onCreate() {
         super.onCreate()
-        // Load the dictionaries (bundled, packs, imported) before the first keystroke
-        // instead of during it.
+        // Dictionaries (bundled, packs, imported), the emoji index and the frame watch
+        // all come up through the optimizer, before the first keystroke instead of
+        // during it.
+        optimizer.warmUpAll()
         applicationScope.launch {
-            engine.warmUp()
-            packInstaller.warmUp()
+            settings.settings.collect { latestSettings = it }
         }
     }
 
     override fun onCreateInputView(): View {
         // A fresh view means a fresh composition; the owner of a previous view must not outlive it.
         viewOwner?.destroy()
+        optimizer.startFrameWatch()
         val view = ComposeView(this)
         viewOwner = InputViewLifecycleOwner(view)
         view.setContent { KeyboardContent() }
@@ -201,12 +217,14 @@ class ZenithImeService : InputMethodService() {
         controller?.unbind()
         controller = null
         currentEditor = null
-        voice.cancel()
+        privacyState.clear()
+        pipeline.pauseForHost()
         super.onFinishInput()
     }
 
     override fun onDestroy() {
-        voice.release()
+        optimizer.stopFrameWatch()
+        pipeline.release()
         controller?.unbind()
         controller = null
         currentEditor = null
@@ -223,11 +241,16 @@ class ZenithImeService : InputMethodService() {
      */
     internal fun dispatchAction(controller: KeyboardController?, action: KeyboardAction) {
         if (controller == null) return
-        runCatching { controller.handle(action) }
-            .onFailure { failure ->
-                PrivacyGuard.logThrowable(TAG, "keyboard action failed; entering safe mode", failure)
-                enterSafeMode(controller)
-            }
+        guarded(TAG_ACTION) { controller.handle(action) }
+    }
+
+    /** The base class's escalation point: an advanced surface threw; fall back to QWERTY. */
+    override fun onFeatureFault(
+        tag: String,
+        failure: Throwable,
+    ) {
+        PrivacyGuard.logThrowable(TAG, "$tag failed; entering safe mode", failure)
+        enterSafeMode(controller)
     }
 
     private fun enterSafeMode(faulted: KeyboardController?) {
@@ -262,8 +285,8 @@ class ZenithImeService : InputMethodService() {
                 dispatchAction(controller, KeyboardAction.ClosePanel)
                 return true
             }
-            if (voice.isActive) {
-                voice.cancel()
+            if (pipeline.isActive) {
+                pipeline.cancel()
                 return true
             }
         }
@@ -271,7 +294,17 @@ class ZenithImeService : InputMethodService() {
     }
 
     private fun toggleVoice() {
-        if (voice.isActive) voice.stop() else voice.start(controller?.fieldIncognito ?: false)
+        if (pipeline.isActive) {
+            pipeline.stop()
+        } else {
+            val current = latestSettings
+            pipeline.start(
+                fieldIncognito = controller?.fieldIncognito ?: false,
+                localOnlyMode = current.localOnly || current.voiceMode == VoiceProcessingMode.ON_DEVICE,
+                cloudInIncognito = current.cloudInIncognito,
+                hasCloudKey = current.voiceApiKey != null,
+            )
+        }
     }
 
     /** Runs a palette command against the live field; false keeps the palette open. */
@@ -280,7 +313,10 @@ class ZenithImeService : InputMethodService() {
         argument: String,
     ): Boolean =
         runCatching {
-            val command = commandRegistry.command(id) ?: return@runCatching false
+            // The palette grammar is the Hacker Mode controller's: one parse, one gate.
+            val parsed = hackerMode.parse("/$id" + if (argument.isEmpty()) "" else " $argument")
+            val command = parsed?.let { commandRegistry.command(it.id) } ?: return@runCatching false
+            if (!hackerMode.mode.value.hacker && command.id in HACKER_ONLY_COMMANDS) return@runCatching false
             val editor = currentEditor ?: return@runCatching false
             val executor =
                 CommandExecutor(
@@ -311,14 +347,18 @@ class ZenithImeService : InputMethodService() {
         val accent by produceState<Long?>(initialValue = null) { value = WallpaperAccent.of(this@ZenithImeService) }
         val theme = themeManager.resolve(userSettings, accent)
         val keyboard = current?.state?.collectAsState()?.value ?: KeyboardUiState()
-        val voiceState by voice.state.collectAsState()
-        val level by voice.level.collectAsState()
+        val voiceState by pipeline.state.collectAsState()
+        val level by pipeline.level.collectAsState()
+        val animationsOn by optimizer.animationsEnabled.collectAsState()
         val pack by produceState<LanguagePack?>(initialValue = null, userSettings.activeLanguagePackId) {
             value = packInstaller.activePack()
         }
 
-        LaunchedEffect(current, userSettings.developerMode, userSettings.oneHanded) {
-            current?.setUiConfiguration(userSettings.developerMode, userSettings.oneHanded)
+        LaunchedEffect(current, userSettings.developerMode, userSettings.oneHanded, userSettings.hapticsEnabled) {
+            // The mode state machine owns the switches; the controller only draws them.
+            hackerMode.restore(userSettings.developerMode, userSettings.oneHanded)
+            val mode = hackerMode.mode.value
+            current?.setUiConfiguration(mode.hacker, mode.oneHanded, userSettings.hapticsEnabled)
         }
 
         // The overlay's lifecycle lives here: when the controller drops the pending
@@ -347,6 +387,7 @@ class ZenithImeService : InputMethodService() {
                     )
                 },
                 pack = pack ?: BuiltinLayouts.english,
+                animationsEnabled = animationsOn,
             )
             VoiceLayer(
                 outcome = voiceState,
@@ -436,5 +477,9 @@ class ZenithImeService : InputMethodService() {
     private companion object {
         const val FAILURE_DISPLAY_MILLIS = 2_500L
         const val TAG = "ZenithIme"
+        const val TAG_ACTION = "keyboard-action"
+
+        /** Palette commands that only mean something with the function row present. */
+        val HACKER_ONLY_COMMANDS = setOf("screenshot", "open")
     }
 }
