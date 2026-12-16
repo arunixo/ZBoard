@@ -5,9 +5,17 @@
 # one shell — variables must survive from line to line.
 set -euxo pipefail
 
-APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+APK=""
+# The emulator is x86_64: prefer that build, then the universal APK. The debug
+# build splits per ABI, and a mismatched install fails with NO_MATCHING_ABIS.
+for candidate in \
+  app/build/outputs/apk/debug/app-x86_64-debug.apk \
+  app/build/outputs/apk/debug/app-universal-debug.apk; do
+  if [ -f "$candidate" ]; then APK="$candidate"; break; fi
+done
 if [ -z "$APK" ]; then
-  echo "::error::debug APK not found under app/build/outputs/apk/debug/"
+  echo "::error::no x86_64 or universal debug APK under app/build/outputs/apk/debug/"
+  ls -la app/build/outputs/apk/debug/ || true
   exit 1
 fi
 
