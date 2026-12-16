@@ -29,17 +29,21 @@ object EmojiSuggester {
     /**
      * Ordered rules: the first match wins, so the question rule (checked first) outranks
      * the thanks rule for "why thank you". Bengali triggers share their rule with the
-     * English ones.
+     * English ones. Every pattern runs with Java's Unicode character-class flag, because
+     * the default `\b` only understands ASCII letters and would never fire on Bengali.
      */
     private val RULES: List<Pair<Regex, List<String>>> =
         listOf(
-            Regex("\\?\\s*$|^(who|what|when|where|why|how)\\b") to listOf("\uD83E\uDD14", "\u2753", "\uD83D\uDE42"),
-            Regex("\\b(thanks|thank|dhonnobad|$BENGALI_THANKS)\\b") to listOf("\uD83D\uDE4F", "\uD83D\uDE0A", "\uD83D\uDC4D"),
-            Regex("\\b(happy|birthday|congrat|great|awesome|shubho)\\b") to listOf("\uD83C\uDF89", "\uD83C\uDF82", "\uD83D\uDC4F"),
-            Regex("\\b(love|miss|adore|bhalobashi|$BENGALI_LOVE)\\b") to listOf("\u2764\uFE0F", "\uD83D\uDE0D"),
-            Regex("\\b(sorry|sad|rip|rest in peace|dukkhito)\\b") to listOf("\uD83D\uDE22", "\uD83E\uDD17"),
-            Regex("\\b(done|fixed|ok|okay|shesh|$BENGALI_DONE)\\b") to listOf("\u2705", "\uD83D\uDD25"),
-            Regex("\\b(late|night|morning|tired|sleep)\\b") to listOf("\u23F0", "\uD83D\uDE34"),
-            Regex("\\b(laugh|funny|lol|joke)\\b") to listOf("\uD83D\uDE02", "\uD83D\uDE04"),
+            rule("\\?\\s*$|^(who|what|when|where|why|how)\\b") to listOf("\uD83E\uDD14", "\u2753", "\uD83D\uDE42"),
+            rule("\\b(thanks|thank|dhonnobad|$BENGALI_THANKS)\\b") to listOf("\uD83D\uDE4F", "\uD83D\uDE0A", "\uD83D\uDC4D"),
+            rule("\\b(happy|birthday|congrat|great|awesome|shubho)\\b") to listOf("\uD83C\uDF89", "\uD83C\uDF82", "\uD83D\uDC4F"),
+            rule("\\b(love|miss|adore|bhalobashi|$BENGALI_LOVE)\\b") to listOf("\u2764\uFE0F", "\uD83D\uDE0D"),
+            rule("\\b(sorry|sad|rip|rest in peace|dukkhito)\\b") to listOf("\uD83D\uDE22", "\uD83E\uDD17"),
+            rule("\\b(done|fixed|ok|okay|shesh|$BENGALI_DONE)\\b") to listOf("\u2705", "\uD83D\uDD25"),
+            rule("\\b(late|night|morning|tired|sleep)\\b") to listOf("\u23F0", "\uD83D\uDE34"),
+            rule("\\b(laugh|funny|lol|joke)\\b") to listOf("\uD83D\uDE02", "\uD83D\uDE04"),
         )
+
+    /** Compiles a trigger pattern with Unicode-aware word boundaries (`(?U)`). */
+    private fun rule(pattern: String): Regex = Regex("(?U)$pattern")
 }

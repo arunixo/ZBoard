@@ -9,9 +9,9 @@
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Android](https://img.shields.io/badge/Android-API%2035-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com)
-[![Tests](https://img.shields.io/badge/tests-299%20passed-brightgreen?style=flat-square)](#build)
+[![Tests](https://img.shields.io/badge/tests-341%20passed-brightgreen?style=flat-square)](#build)
 
-[Features](#what-it-does) · [Privacy](#privacy-model) · [Icon](#icon) · [Limitations](#known-limitations) · [Build](#build) · [License](#license)
+[Features](#what-it-does) · [Screenshots](#screenshots) · [Privacy](#privacy-model) · [Icon](#icon) · [Limitations](#known-limitations) · [Build](#build) · [License](#license)
 
 </div>
 
@@ -27,6 +27,7 @@ Google LLC; this project is not affiliated with Google.*
 
 - [Status](#status)
 - [What it does](#what-it-does)
+- [Screenshots](#screenshots)
 - [Icon](#icon)
 - [Known limitations](#known-limitations)
 - [Privacy model](#privacy-model)
@@ -38,17 +39,18 @@ Google LLC; this project is not affiliated with Google.*
 
 ## Status
 
-Working prototype, **v2.0.0**.
+Working prototype, **v2.2.0**.
 
 | Check | Result |
 |---|:---:|
 | ktlint + Detekt | ✅ pass |
-| Unit tests | ✅ 299 / 299 |
+| Unit tests | ✅ 341 / 341 |
 | Debug APK · R8 release APKs · AAB | ✅ build |
 | On-device / emulator run | ⏳ pending |
 
-Everything below is covered by JVM unit tests, not yet by hands-on use.
-Screenshots will be added here after that first run.
+Everything below is covered by JVM unit tests; the screens in
+[Screenshots](#screenshots) are rendered from the shipped UI code — the first
+hands-on device run is still on the list.
 Full version history: **[CHANGELOG.md](CHANGELOG.md)**.
 
 ## What it does
@@ -83,7 +85,9 @@ one-handed docking to either side of the screen.
 
 **Themes.** Seven presets, a custom theme as JSON, a colour override for each part of the
 keyboard, and on Android 12+ a palette derived from your wallpaper. Two icon packs
-(outline and filled) and six launcher icons, switchable in the app.
+(outline and filled) and six launcher icons, switchable in the app. A built-in
+**online theme store** browses a published catalogue over HTTPS and applies any entry
+in one tap — no files to download or copy.
 
 **Emoji, GIFs and stickers.** 150 emoji ship inside the app and need no network, with
 fuzzy search, skin tones and a context reaction bar. GIFs and stickers are searched
@@ -92,6 +96,19 @@ through the Giphy API with your own key.
 **Care and keeping.** A one-tap health check (dictionary, voice service, storage,
 settings, IME status), an update check against GitHub releases, and a migration wizard
 that exports and imports your settings and imports the system personal dictionary.
+
+## Screenshots
+
+<p align="center">
+<img src="docs/assets/screenshots/keyboard.png" alt="Keyboard with the Cyberpunk theme from the store" width="270"/>
+&nbsp;<img src="docs/assets/screenshots/theme-store.png" alt="The in-app theme store" width="270"/>
+</p>
+
+<p align="center">
+<img src="docs/assets/screenshots/settings.png" alt="ZenithBoard settings" width="270"/>
+</p>
+
+<p align="center"><sub>The keyboard in the Cyberpunk catalogue theme · the in-app theme store · settings with the “Explore online themes →” entry</sub></p>
 
 ## Icon
 
@@ -142,6 +159,7 @@ Honest list — these are real, not marketing footnotes:
 | Voice audio, device mode | Never written to disk; handled by the system recognizer service | Not sent by ZenithBoard |
 | Voice audio, cloud mode | Never written to disk | Sent only when you chose cloud mode (or automatic mode with no device recognizer available) **and** the field is not private, or you explicitly allowed cloud use in private fields |
 | GIF and sticker search terms | Not stored | Sent to Giphy with your key when you search |
+| Theme catalogue | A bundled copy ships in the app | The store fetches a public JSON catalogue over HTTPS when opened; never any identifiers, and never under Local-Only mode |
 | Proxy settings | App-private DataStore | The proxy sees the traffic you route through it |
 | Diagnostic logs | None in release builds; sanitized and debug-only otherwise | Never sent |
 | Analytics | An enum-only event counter that in release builds has no destination | Never sent |
@@ -155,7 +173,7 @@ by the policy that decides each request, and by an interceptor inside every HTTP
 | --- | --- |
 | `core` | Pure Kotlin: prediction engine, trie, n-gram model, gesture rules, layout and theme models, JSON parser, privacy policy and sanitizer. No Android imports. |
 | `engine` | Loads the bundled dictionary into the core engine and exposes it to Android. |
-| `settings` | DataStore-backed settings, sealed storage for API keys, the network policy adapter and the optional proxy tunnel. |
+| `settings` | DataStore-backed settings, sealed storage for API keys, the network policy adapter, the optional proxy tunnel and the in-app theme store. |
 | `voice` | Voice session management, the device and cloud speech engines, audio capture, and the voice wave animation. |
 | `ui` | The Compose keyboard, layouts, themes, icon packs, and the emoji, GIF and sticker panel. |
 | `app` | The input method service, the per-field controller that applies edits to the edited text, setup activity and dependency injection root. |

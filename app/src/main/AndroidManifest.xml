@@ -18,18 +18,14 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.ZenithBoard">
 
-        <!-- The launcher icon is one of six variants; exactly one alias is enabled and
-             the in-app icon picker switches between them. The activity itself stays
-             disabled and is reached through the enabled alias. -->
+        <!-- The launcher icon is one of six variants: each activity-alias below carries
+             the MAIN/LAUNCHER filter and exactly one alias is enabled. MainActivity
+             itself stays enabled — a disabled target breaks alias launches on some
+             devices ("app closes immediately") — but owns no launcher filter, so only
+             the enabled alias shows an icon. -->
         <activity
             android:name=".MainActivity"
-            android:enabled="false"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:exported="true" />
 
         <activity-alias
             android:name=".LauncherComet"

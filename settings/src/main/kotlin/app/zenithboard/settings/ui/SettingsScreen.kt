@@ -38,6 +38,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.zenithboard.settings.ApiKeyKind
 import app.zenithboard.settings.UserSettings
 import app.zenithboard.settings.VoiceProcessingMode
+import app.zenithboard.settings.themestore.ThemeStoreScreen
 import kotlinx.coroutines.launch
 
 /**
@@ -49,7 +50,13 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel()) {
     val settings by viewModel.settings.collectAsState()
+    var showThemeStore by remember { mutableStateOf(false) }
     val current = settings ?: return
+
+    if (showThemeStore) {
+        ThemeStoreScreen(onClose = { showThemeStore = false })
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -122,12 +129,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
 
             FeedbackSection(current, viewModel)
 
-            SectionTitle("Appearance")
-            ChoiceRow("Theme", SettingsViewModel.THEME_CHOICES, current.themePresetId, viewModel::setThemePreset)
-            SwitchRow("Dynamic colour", "Take the accent colours from the wallpaper on supported devices.", current.dynamicColor) {
-                viewModel.setDynamicColor(it)
-            }
-            ChoiceRow("Icon pack", SettingsViewModel.ICON_PACK_CHOICES, current.iconPackId, viewModel::setIconPack)
+            AppearanceSection(current, viewModel) { showThemeStore = true }
 
             SectionTitle("Proxy tunnel")
             ProxyField(current.proxyUrl.orEmpty()) { viewModel.setProxyUrl(it) }
@@ -139,6 +141,19 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             Spacer(Modifier.height(24.dp))
         }
     }
+}
+
+@Composable
+private fun AppearanceSection(current: UserSettings, viewModel: SettingsViewModel, onOpenThemeStore: () -> Unit) {
+    SectionTitle("Appearance")
+    ChoiceRow("Theme", SettingsViewModel.THEME_CHOICES, current.themePresetId, viewModel::setThemePreset)
+    TextButton(onClick = onOpenThemeStore) {
+        Text("Explore online themes →")
+    }
+    SwitchRow("Dynamic colour", "Take the accent colours from the wallpaper on supported devices.", current.dynamicColor) {
+        viewModel.setDynamicColor(it)
+    }
+    ChoiceRow("Icon pack", SettingsViewModel.ICON_PACK_CHOICES, current.iconPackId, viewModel::setIconPack)
 }
 
 @Composable

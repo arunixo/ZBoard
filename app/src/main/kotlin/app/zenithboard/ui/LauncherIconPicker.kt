@@ -20,12 +20,12 @@ object LauncherIconPicker {
 
     val VARIANTS: List<Variant> =
         listOf(
-            Variant(".LauncherComet", "Comet", R.mipmap.ic_launcher_foreground),
-            Variant(".LauncherAurora", "Aurora", R.drawable.ic_launcher_fg_aurora),
-            Variant(".LauncherSummit", "Summit", R.drawable.ic_launcher_fg_summit),
-            Variant(".LauncherCrown", "Crown", R.drawable.ic_launcher_fg_crown),
-            Variant(".LauncherFeather", "Feather", R.drawable.ic_launcher_fg_feather),
-            Variant(".LauncherSunrise", "Sunrise", R.drawable.ic_launcher_fg_sunrise),
+            Variant(".LauncherComet", "Comet", R.drawable.ic_art_comet),
+            Variant(".LauncherAurora", "Aurora", R.drawable.ic_art_aurora),
+            Variant(".LauncherSummit", "Summit", R.drawable.ic_art_summit),
+            Variant(".LauncherCrown", "Crown", R.drawable.ic_art_crown),
+            Variant(".LauncherFeather", "Feather", R.drawable.ic_art_feather),
+            Variant(".LauncherSunrise", "Sunrise", R.drawable.ic_art_sunrise),
         )
 
     /** The alias currently enabled, per the package manager. */

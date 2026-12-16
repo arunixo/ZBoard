@@ -51,6 +51,11 @@ class NetworkPolicyTest {
             NetworkDecision.Allowed,
             strict.decide(NetworkPurpose.LANGUAGE_PACK_DOWNLOAD, fieldIncognito = true, credentialPresent = false),
         )
+        // The theme store fetches a public catalogue: no user content, no credential.
+        assertEquals(
+            NetworkDecision.Allowed,
+            strict.decide(NetworkPurpose.THEME_STORE, fieldIncognito = true, credentialPresent = false),
+        )
     }
 
     @Test

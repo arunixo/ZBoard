@@ -3,6 +3,35 @@
 All notable changes to ZenithBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.2.0] - 2026-12-16
+
+### Added
+
+- **Online theme store.** Settings → Appearance → "Explore online themes →" opens an
+  in-app store that fetches the published catalogue over HTTPS, previews every palette
+  as a mini keyboard, and applies one in a single tap. A bundled copy of the same
+  catalogue keeps the store usable offline and under Local-Only mode.
+- **Six new launcher icons** (Comet, Aurora, Summit, Crown, Feather, Sunrise) drawn for
+  this release, wired through the icon picker with full-bleed adaptive layers.
+- `THEME_STORE` network purpose: the catalogue request is declared as
+  credential-free and user-content-free in the privacy policy, and covered by tests.
+
+### Fixed
+
+- **Launch crash:** `MainActivity` was declared `enabled="false"` (its intent-filter had
+  been moved to an activity-alias), so a direct launch could never start. The activity is
+  enabled again; aliases keep their `MAIN`/`LAUNCHER` role.
+- **Bengali emoji triggers never fired:** Java's default `\b` is ASCII-only, so every
+  Bengali word-boundary pattern in `EmojiSuggester` failed to match. Patterns now carry
+  the Unicode flag; English behaviour is unchanged.
+- Theme catalogue key mismatch (`pressed` vs `keyPressed`) that made stored themes
+  parse with the wrong key colour.
+
+### Changed
+
+- `versionCode 5`, `versionName 2.2.0`.
+- README: screenshots section, theme-store feature note, refreshed status table.
+
 ## [2.1.0] - 2026-12-15
 
 ### Added

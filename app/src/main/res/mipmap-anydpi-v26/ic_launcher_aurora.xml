@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launcher icon variant "aurora", selectable through the in-app icon picker. -->
+<!-- Launcher icon variant "aurora": generated full-bleed artwork as the background
+     layer; the empty foreground keeps mask geometry, monochrome serves themed icons. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/ic_launcher_bg_aurora" />
-    <foreground android:drawable="@drawable/ic_launcher_fg_aurora" />
+    <background android:drawable="@drawable/ic_art_aurora" />
+    <foreground android:drawable="@drawable/ic_fg_empty" />
     <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
 </adaptive-icon>

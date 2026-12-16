@@ -7,6 +7,7 @@ enum class NetworkPurpose(val sendsUserContent: Boolean, val needsCredential: Bo
     GIF_SEARCH(sendsUserContent = true, needsCredential = true),
     LANGUAGE_PACK_DOWNLOAD(sendsUserContent = false, needsCredential = false),
     UPDATE_CHECK(sendsUserContent = false, needsCredential = false),
+    THEME_STORE(sendsUserContent = false, needsCredential = false),
 }
 
 /** Why a network request was refused. Fixed constants so the reason is safe to log. */
