@@ -102,11 +102,85 @@ jobs:
           path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
 
+  # The launch path itself: install, tap the launcher entry (monkey fires the
+  # MAIN/LAUNCHER filter exactly like a home-screen tap) and require the process to
+  # stay alive with MainActivity resumed and an empty crash buffer. This is the
+  # on-device proof that "the app opens".
+  launch-test:
+    name: Emulator launch test
+    runs-on: ubuntu-latest
+    needs: [ build ]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Install and launch on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          arch: x86_64
+          target: google_apis
+          script: |
+            set -eux
+            APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+            adb install -r "$APK"
+            adb logcat -c
+            adb shell monkey -p app.zenithboard -c android.intent.category.LAUNCHER 1
+            sleep 10
+            PID=$(adb shell pidof app.zenithboard | tr -d '\r' || true)
+            if [ -z "$PID" ]; then
+              echo "::error::ZenithBoard process died after the launcher tap"
+              adb logcat -d -b crash || true
+              adb logcat -d | tail -300 || true
+              exit 1
+            fi
+            adb logcat -d -b crash | tee crash-buffer.txt
+            if grep -q app.zenithboard crash-buffer.txt; then
+              echo "::error::fatal exception inside ZenithBoard"
+              exit 1
+            fi
+            RESUMED=$(adb shell dumpsys activity activities | tr -d '\r' | grep ResumedActivity | head -5 || true)
+            echo "$RESUMED"
+            if ! echo "$RESUMED" | grep -q app.zenithboard; then
+              echo "::error::MainActivity is not the resumed activity"
+              adb logcat -d | tail -300 || true
+              exit 1
+            fi
+            adb exec-out screencap -p > launch-screenshot.png
+            adb shell am force-stop app.zenithboard
+
+      - name: Upload launch screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: launch-screenshot
+          path: launch-screenshot.png
+          if-no-files-found: ignore
+
   release:
     name: GitHub Release
     # Only a version tag publishes, and it reuses the artifacts built above.
+    # The emulator launch test must pass first: nothing ships that has not booted.
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [ static-analysis, build ]
+    needs: [ static-analysis, build, launch-test ]
     runs-on: ubuntu-latest
     permissions:
       contents: write
