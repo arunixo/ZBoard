@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Launch gate: install the debug APK, fire the MAIN/LAUNCHER intent exactly like a
+# home-screen tap, and fail unless the process stays alive with MainActivity resumed
+# and an empty crash buffer. Everything lives in this file so the whole test runs in
+# one shell — variables must survive from line to line.
+set -euxo pipefail
+
+APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+if [ -z "$APK" ]; then
+  echo "::error::debug APK not found under app/build/outputs/apk/debug/"
+  exit 1
+fi
+
+adb install -r "$APK"
+adb logcat -c
+
+# A launcher tap: monkey resolves the MAIN/LAUNCHER filter of the enabled alias.
+adb shell monkey -p app.zenithboard -c android.intent.category.LAUNCHER 1
+sleep 10
+
+PID=$(adb shell pidof app.zenithboard | tr -d '\r' || true)
+if [ -z "$PID" ]; then
+  echo "::error::ZenithBoard process died after the launcher tap"
+  adb logcat -d -b crash || true
+  adb logcat -d | tail -300 || true
+  exit 1
+fi
+
+adb logcat -d -b crash | tee crash-buffer.txt
+if grep -q app.zenithboard crash-buffer.txt; then
+  echo "::error::fatal exception inside ZenithBoard"
+  exit 1
+fi
+
+RESUMED=$(adb shell dumpsys activity activities | tr -d '\r' | grep ResumedActivity | head -5 || true)
+echo "$RESUMED"
+if ! echo "$RESUMED" | grep -q app.zenithboard; then
+  echo "::error::MainActivity is not the resumed activity"
+  adb logcat -d | tail -300 || true
+  exit 1
+fi
+
+adb exec-out screencap -p > launch-screenshot.png
+adb shell am force-stop app.zenithboard
+echo "LAUNCH TEST PASSED (pid $PID)"
