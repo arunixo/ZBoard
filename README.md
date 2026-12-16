@@ -9,7 +9,7 @@
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Android](https://img.shields.io/badge/Android-API%2035-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com)
-[![Tests](https://img.shields.io/badge/tests-341%20passed-brightgreen?style=flat-square)](#build)
+[![Tests](https://img.shields.io/badge/tests-345%20passed-brightgreen?style=flat-square)](#build)
 
 [Features](#what-it-does) · [Screenshots](#screenshots) · [Privacy](#privacy-model) · [Icon](#icon) · [Limitations](#known-limitations) · [Build](#build) · [License](#license)
 
@@ -39,12 +39,12 @@ Google LLC; this project is not affiliated with Google.*
 
 ## Status
 
-Working prototype, **v2.2.0**.
+Working prototype, **v2.2.1**.
 
 | Check | Result |
 |---|:---:|
 | ktlint + Detekt | ✅ pass |
-| Unit tests | ✅ 341 / 341 |
+| Unit tests | ✅ 345 / 345 |
 | Debug APK · R8 release APKs · AAB | ✅ build |
 | On-device / emulator run | ⏳ pending |
 

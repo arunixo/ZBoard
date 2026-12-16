@@ -3,6 +3,26 @@
 All notable changes to ZenithBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.2.1] - 2026-12-16
+
+### Fixed
+
+- **Launcher self-heal.** Activity-alias enabled states are persisted by the package
+  manager across installs; if an older version ever left no alias enabled, the app had
+  no resolvable launcher entry and tapping the icon did nothing. `ZenithApplication`
+  now re-enables the default alias whenever no launch intent resolves.
+
+### Added
+
+- **Launch regression tests.** `LauncherManifestTest` parses the manifest source and
+  fails the build if `MainActivity` is ever declared disabled again (the v2.0.1–v2.1.0
+  launch crash), if it loses `exported`, or if the launcher alias wiring changes —
+  the exact bug class that closed the app on icon tap, now guarded in CI.
+
+### Changed
+
+- `versionCode 6`, `versionName 2.2.1`.
+
 ## [2.2.0] - 2026-12-16
 
 ### Added
