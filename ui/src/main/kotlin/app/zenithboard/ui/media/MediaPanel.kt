@@ -277,8 +277,9 @@ private fun EmojiPicker(colors: KeyboardColors, iconPack: IconPack, onAction: (K
     var tone by remember { mutableStateOf(SkinTone.DEFAULT) }
     val index = remember { EmojiSearchIndex() }
     // The catalogue is small and fully in memory, so re-filtering per query is instant.
+    // With no query the most-used emoji lead the page (in-memory counts only).
     val items = remember(query, tone) {
-        index.search(query).map { item ->
+        index.searchWithRecents(EmojiUsageTracker.recent(), query).map { item ->
             val character = EmojiSkinTones.apply(item.title, tone)
             if (character == item.title) item else item.copy(title = character)
         }

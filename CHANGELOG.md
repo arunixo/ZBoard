@@ -3,6 +3,27 @@
 All notable changes to ZenithBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.3.0] - 2026-12-16
+
+### Added
+
+- **Strip undo.** Replacing a word with a suggestion — or swiping a word away — now
+  leaves an "↩ Undo" chip at the front of the suggestion strip. Tapping it restores
+  exactly what was there (the typed prefix, or the deleted span), and the next edit or
+  a field change retires the chip. Covered at controller level by `UndoEditTest`.
+- **Filler sounds dropped from dictation.** `TranscriptPolisher` now removes standalone
+  spoken fillers ("um", "uh", "erm", "hmm", …) and the punctuation they leave behind
+  before a transcript is polished — "um, hello there" lands as "Hello there." — while
+  filler-like words such as "uh-huh" and "ahoy" pass through untouched.
+- **Most-used emoji first.** The emoji panel leads with the emoji you insert most,
+  ordered by in-memory usage counts (never persisted, never sent) and capped at the
+  64 most recent; unknown or duplicate characters are ignored when ordering.
+
+### Notes
+
+- Test suite: 367 tests (was 345) — new coverage for fillers, strip undo and emoji
+  usage ordering. Nothing else about the keyboard changed.
+
 ## [2.2.1] - 2026-12-16
 
 ### Fixed

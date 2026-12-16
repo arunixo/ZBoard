@@ -38,6 +38,9 @@ sealed interface KeyboardAction {
     /** Delete the word before the cursor (swipe-to-delete). */
     data object DeleteWord : KeyboardAction
 
+    /** Reverse the edit the strip is offering to undo (a suggestion tap or a swipe delete). */
+    data object UndoLastEdit : KeyboardAction
+
     /** Toggle shift for the next character. */
     data object Shift : KeyboardAction
 
@@ -116,6 +119,8 @@ data class KeyboardUiState(
     val paletteOpen: Boolean = false,
     /** Context emoji shown in the strip instead of word suggestions. */
     val reactions: List<String> = emptyList(),
+    /** The strip offers to reverse the last edit (a suggestion tap or a swipe delete). */
+    val undoAvailable: Boolean = false,
     /** A transcript awaiting accept/edit (the translation overlay); null shows the keys. */
     val pendingTranslation: TranslationResult? = null,
     /** Whether key presses tick the vibration motor (the user's setting, per session). */

@@ -23,7 +23,7 @@ Statuses: **Implemented** (built and covered by unit tests where testable), **Pa
 | Double space becomes a period | Implemented | `KeyboardController.type` |
 | Long-press symbol popups | Implemented | long-press lists on every key definition |
 | Shift release returns to lowercase after one letter | Implemented | manual shift is one-shot |
-| Undo autocorrect on backspace | Not in v1.0 | corrections are committed on selection; a restore-the-typed-word step is planned |
+| Undo for a suggestion tap or a swipe delete | Implemented | the strip shows an "↩ Undo" chip right after the edit; any other edit or a field change clears it (v2.3.0) |
 | Dedicated number row | Partial | digits live on the symbols page; no always-on number row option |
 
 ## Gestures
@@ -42,6 +42,7 @@ Statuses: **Implemented** (built and covered by unit tests where testable), **Pa
 | --- | --- | --- |
 | Emoji page | Implemented | `EmojiCatalog`, 150 curated emoji |
 | Emoji suggestions while typing | Implemented | the context reaction bar offers emoji from local rules over the last words (v2.0) |
+| Most-used emoji return first in the panel | Implemented | `EmojiUsageTracker` keeps in-memory counts only — nothing persisted, nothing sent, capped at the 64 most recent (v2.3.0) |
 | GIF and sticker search in the keyboard | Implemented | `MediaPanel` + Giphy with the user's own key, lazy grid, debounced search |
 | Rich media insert (`commitContent`) | Partial | GIFs and stickers are inserted as links; inline bitmap insert needs a FileProvider |
 | Clipboard toolbar (cut/copy/paste) | Not in v1.0 | |
@@ -55,6 +56,7 @@ Statuses: **Implemented** (built and covered by unit tests where testable), **Pa
 | Voice stays available in incognito fields | Implemented | device route always allowed; the cloud route only with an explicit opt-in |
 | Spoken text committed as arranged text | Implemented | `commitWholeText` types the recognised sentence and feeds its words to the session model |
 | Grammar polish of the transcript ("say it, it lands polished") | Implemented | `TranscriptPolisher` fixes punctuation, spacing and case deterministically; words are never rewritten (v2.0) |
+| Spoken filler sounds ("um", "uh") dropped before anything lands | Implemented | `TranscriptPolisher` strips standalone fillers and the punctuation they leave behind; filler-like words such as "uh-huh" survive (v2.3.0) |
 | Automatic punctuation after dictation | Not in v1.0 | depends on the recognizer's output |
 | Live partial transcript in the strip | Not in v1.0 | the strip shows the listening state instead |
 
@@ -101,8 +103,8 @@ Statuses: **Implemented** (built and covered by unit tests where testable), **Pa
 ## Why some things are missing
 
 v2.0 keeps the keyboard small, private and verifiable: every implemented behaviour is
-exercised by unit tests on the JVM (299 tests at the time of writing), and nothing sends
+exercised by unit tests on the JVM (367 tests at the time of writing), and nothing sends
 content anywhere without an explicit user key and an explicit network purpose. The largest
-remaining gaps — the undo-autocorrect step, the swipe-from-shift gesture, a floating
-keyboard and richer inline media — are additive features that do not change this
+remaining gaps — the swipe-from-shift gesture, a floating keyboard and richer inline
+media — are additive features that do not change this
 foundation, and they are listed as the next work items rather than silently promised.

@@ -80,6 +80,9 @@ private val KeyCornerRadius = 12.dp
 private val PopupCell = 40.dp
 private val PopupHeight = 54.dp
 private const val SUGGESTION_SLOTS = 3
+
+/** The strip chip that reverses the last edit while it is offered. */
+private const val UNDO_CHIP = "↩ Undo"
 private const val LONG_PRESS_MILLIS = 380L
 private const val PRESS_ANIMATION_MILLIS = 70
 private const val CURSOR_STEP_DIVISOR = 9f
@@ -209,12 +212,16 @@ private fun ToolStrip(colors: KeyboardColors, iconPack: IconPack, state: Keyboar
         }
         Box(Modifier.width(1.dp).height(22.dp).background(colors.divider.toColor()))
         // Context reactions replace the word suggestions while the text calls for them.
+        // An available undo sits in front of either and disappears with the next edit.
         val entries =
-            remember(state.reactions, state.suggestions) {
-                if (state.reactions.isNotEmpty()) {
-                    state.reactions.take(SUGGESTION_SLOTS).map { SuggestionEntry(it, isReaction = true) }
-                } else {
-                    state.suggestions.take(SUGGESTION_SLOTS).map { SuggestionEntry(it, isReaction = false) }
+            remember(state.reactions, state.suggestions, state.undoAvailable) {
+                buildList {
+                    if (state.undoAvailable) add(SuggestionEntry(UNDO_CHIP, isReaction = false, isUndo = true))
+                    if (state.reactions.isNotEmpty()) {
+                        addAll(state.reactions.take(SUGGESTION_SLOTS).map { SuggestionEntry(it, isReaction = true) })
+                    } else {
+                        addAll(state.suggestions.take(SUGGESTION_SLOTS).map { SuggestionEntry(it, isReaction = false) })
+                    }
                 }
             }
         val currentOnAction by rememberUpdatedState(onAction)
@@ -225,7 +232,7 @@ private fun ToolStrip(colors: KeyboardColors, iconPack: IconPack, state: Keyboar
             contentPadding = PaddingValues(horizontal = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            itemsIndexed(entries, key = { _, entry -> entry.text + entry.isReaction }) { index, entry ->
+            itemsIndexed(entries, key = { _, entry -> entry.text + entry.isReaction + entry.isUndo }) { index, entry ->
                 Box(
                     modifier = Modifier
                         .widthIn(min = 96.dp, max = 150.dp)
@@ -235,10 +242,13 @@ private fun ToolStrip(colors: KeyboardColors, iconPack: IconPack, state: Keyboar
                             indication = null,
                             enabled = entry.text.isNotEmpty(),
                         ) {
-                            if (entry.isReaction) {
-                                currentOnAction(KeyboardAction.Type(entry.text))
-                            } else {
-                                currentOnAction(KeyboardAction.SelectSuggestion(index))
+                            when {
+                                entry.isUndo -> currentOnAction(KeyboardAction.UndoLastEdit)
+                                entry.isReaction -> currentOnAction(KeyboardAction.Type(entry.text))
+                                else -> {
+                                    val offset = if (state.undoAvailable) 1 else 0
+                                    currentOnAction(KeyboardAction.SelectSuggestion(index - offset))
+                                }
                             }
                         },
                     contentAlignment = Alignment.Center,
@@ -256,8 +266,12 @@ private fun ToolStrip(colors: KeyboardColors, iconPack: IconPack, state: Keyboar
     }
 }
 
-/** One tappable entry of the suggestion strip: a word suggestion or a context reaction. */
-private data class SuggestionEntry(val text: String, val isReaction: Boolean)
+/** One tappable entry of the suggestion strip: a word suggestion, a context reaction or the undo chip. */
+private data class SuggestionEntry(
+    val text: String,
+    val isReaction: Boolean,
+    val isUndo: Boolean = false,
+)
 
 @Composable
 private fun RowScope.ToolKey(icon: KeyboardIcon, tint: Long, iconPack: IconPack, onClick: () -> Unit) {

@@ -9,7 +9,7 @@
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Android](https://img.shields.io/badge/Android-API%2035-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com)
-[![Tests](https://img.shields.io/badge/tests-345%20passed-brightgreen?style=flat-square)](#build)
+[![Tests](https://img.shields.io/badge/tests-367%20passed-brightgreen?style=flat-square)](#build)
 
 [Features](#what-it-does) · [Screenshots](#screenshots) · [Privacy](#privacy-model) · [Icon](#icon) · [Limitations](#known-limitations) · [Build](#build) · [License](#license)
 
@@ -39,12 +39,12 @@ Google LLC; this project is not affiliated with Google.*
 
 ## Status
 
-Working prototype, **v2.2.1**.
+Working prototype, **v2.3.0**.
 
 | Check | Result |
 |---|:---:|
 | ktlint + Detekt | ✅ pass |
-| Unit tests | ✅ 345 / 345 |
+| Unit tests | ✅ 367 / 367 |
 | Debug APK · R8 release APKs · AAB | ✅ build |
 | On-device / emulator run | ⏳ pending |
 
@@ -67,13 +67,15 @@ and you can override any app yourself. A profile can only add privacy, never rem
 **Gestures.** Swipe left on backspace to delete the last word (apostrophes and hyphens
 stay with the word; bare spaces don't). Drag on the space bar to move the cursor.
 Long-press a key for its extra characters. A glide over the letter keys decodes into a
-word.
+word. Replacing a word with a suggestion — or deleting one with a swipe — leaves an
+**Undo** chip in the strip until the next edit.
 
 **Voice typing and translation.** On-device through the system speech recognizer
 (offline preferred), or in the cloud through an OpenAI-compatible endpoint with your own
-key. Dictation is polished for punctuation and case, and when you speak a different
-language than the keyboard's it is translated before it lands — offline engine first,
-both texts shown in an overlay, nothing committed without a tap.
+key. Dictation drops spoken fillers ("um", "uh") and is polished for punctuation and
+case, and when you speak a different language than the keyboard's it is translated
+before it lands — offline engine first, both texts shown in an overlay, nothing
+committed without a tap.
 
 **Language store.** Download verified language packs (SHA-256-checked, zip-slip-safe)
 from a CDN; the words join the live dictionary without a restart. A starter Bengali pack
@@ -90,8 +92,9 @@ keyboard, and on Android 12+ a palette derived from your wallpaper. Two icon pac
 in one tap — no files to download or copy.
 
 **Emoji, GIFs and stickers.** 150 emoji ship inside the app and need no network, with
-fuzzy search, skin tones and a context reaction bar. GIFs and stickers are searched
-through the Giphy API with your own key.
+fuzzy search, skin tones, a context reaction bar, and the emoji you use most coming
+back first in the panel. GIFs and stickers are searched through the Giphy API with your
+own key.
 
 **Care and keeping.** A one-tap health check (dictionary, voice service, storage,
 settings, IME status), an update check against GitHub releases, and a migration wizard

@@ -41,4 +41,32 @@ class EmojiSearchIndexTest {
     fun theResultIsBoundedByTheLimit() {
         assertEquals(5, index.search("e", limit = 5).size)
     }
+
+    @Test
+    fun recentsLeadTheEmptyQueryPage() {
+        val smiley = EmojiCatalog.all.first().title
+        val results = index.searchWithRecents(listOf(smiley), "")
+
+        assertEquals(smiley, results.first().title)
+        assertEquals(24, results.size)
+        assertEquals(1, results.count { it.title == smiley })
+    }
+
+    @Test
+    fun unknownAndDuplicateRecentsAreDropped() {
+        val first = EmojiCatalog.all[0].title
+        val second = EmojiCatalog.all[1].title
+        val results = index.searchWithRecents(listOf("not-an-emoji", first, first, second), "")
+
+        assertEquals(listOf(first, second), results.take(2).map { it.title })
+        assertEquals(24, results.size)
+    }
+
+    @Test
+    fun aQueryIgnoresTheRecentsOrder() {
+        val smiley = EmojiCatalog.all.first().title
+        val results = index.searchWithRecents(listOf(smiley), "grin")
+
+        assertEquals(index.search("grin"), results)
+    }
 }

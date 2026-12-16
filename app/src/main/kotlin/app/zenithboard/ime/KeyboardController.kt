@@ -14,6 +14,7 @@ import app.zenithboard.ui.keyboard.FunctionKey
 import app.zenithboard.ui.keyboard.KeyboardAction
 import app.zenithboard.ui.keyboard.KeyboardUiState
 import app.zenithboard.ui.media.EmojiSuggester
+import app.zenithboard.ui.media.EmojiUsageTracker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -89,6 +90,15 @@ class KeyboardController(
     private var previousWord: String? = null
     private var suggestionsJob: Job? = null
 
+    /** The edit the strip currently offers to reverse; cleared by the next edit or a field change. */
+    private var undoable: UndoableEdit? = null
+
+    /** One reversible edit: [replacement] is what the edit put in place, [original] what was there. */
+    private data class UndoableEdit(
+        val original: String,
+        val replacement: String,
+    )
+
     /** Set by the input method so the controller can start and stop a voice session. */
     var onVoiceToggle: (() -> Unit)? = null
 
@@ -146,6 +156,7 @@ class KeyboardController(
     fun bind(context: FieldContext) {
         fieldContext = context
         manualShift = false
+        undoable = null
         pendingWord.setLength(0)
         previousWord = wordBeforeCursor()
         refreshShift()
@@ -159,6 +170,7 @@ class KeyboardController(
         suggestionsJob?.cancel()
         suggestionsJob = null
         suggestions.resetSession()
+        undoable = null
         pendingWord.setLength(0)
         previousWord = null
         onVoiceToggle = null
@@ -203,6 +215,7 @@ class KeyboardController(
             KeyboardAction.Enter -> enter()
             is KeyboardAction.MoveCursor -> moveCursor(action.steps)
             is KeyboardAction.SelectSuggestion -> selectSuggestion(action.index)
+            KeyboardAction.UndoLastEdit -> undoLastEdit()
             is KeyboardAction.Glide -> glideTyping(action.points, action.keyCenters, action.addSpace)
             KeyboardAction.ToggleVoice -> onVoiceToggle?.invoke()
             is KeyboardAction.OpenPanel -> _state.update { it.copy(openPanel = action.kind) }
@@ -216,6 +229,7 @@ class KeyboardController(
 
             KeyboardAction.TogglePalette -> _state.update { it.copy(paletteOpen = !it.paletteOpen) }
             is KeyboardAction.RunCommand -> {
+                clearUndo()
                 if (onCommand?.invoke(action.id, action.argument) == true) {
                     _state.update { it.copy(paletteOpen = false) }
                 }
@@ -229,6 +243,7 @@ class KeyboardController(
     fun commitWholeText(text: String) {
         val spoken = text.trim()
         if (spoken.isEmpty()) return
+        clearUndo()
         // Dictation that lands right behind a word is separated from it, as if it had been typed.
         if (editor.textBeforeCursor(1).orEmpty().lastOrNull()?.isLetterOrDigit() == true) editor.commit(" ")
         editor.commit(spoken)
@@ -290,6 +305,7 @@ class KeyboardController(
     }
 
     private fun type(text: String) {
+        clearUndo()
         when {
             text == " " -> {
                 val before = editor.textBeforeCursor(2).orEmpty()
@@ -327,6 +343,7 @@ class KeyboardController(
     }
 
     private fun backspace() {
+        clearUndo()
         editor.deleteBeforeCursor(1)
         if (pendingWord.isNotEmpty()) pendingWord.setLength(pendingWord.length - 1)
         refreshShift()
@@ -334,7 +351,22 @@ class KeyboardController(
     }
 
     private fun deleteWord() {
-        editor.deleteWordBeforeCursor()
+        val before = editor.textBeforeCursor(UNDO_CAPTURE_CHARS).orEmpty()
+        val deleted =
+            if (editor.deleteWordBeforeCursor() && before.length < UNDO_CAPTURE_CHARS) {
+                val after = editor.textBeforeCursor(UNDO_CAPTURE_CHARS).orEmpty()
+                // The deletion sits right before the cursor, so the old prefix still
+                // starts with the new one and the difference is exactly what went away.
+                if (before.startsWith(after)) before.substring(after.length) else ""
+            } else {
+                ""
+            }
+        if (deleted.isEmpty()) {
+            clearUndo()
+        } else {
+            undoable = UndoableEdit(original = deleted, replacement = "")
+            publishUndo(true)
+        }
         pendingWord.setLength(0)
         previousWord = wordBeforeCursor()
         refreshShift()
@@ -342,6 +374,7 @@ class KeyboardController(
     }
 
     private fun enter() {
+        clearUndo()
         editor.performEditorAction()
         endWord()
         manualShift = false
@@ -351,6 +384,7 @@ class KeyboardController(
 
     private fun moveCursor(steps: Int) {
         if (steps == 0) return
+        clearUndo()
         editor.moveCursor(steps)
         // The cursor left the word being typed, so its letters are no longer known.
         pendingWord.setLength(0)
@@ -369,6 +403,13 @@ class KeyboardController(
         }
         val word = TextRules.matchCapitalization(suggestion, typed)
         editor.commit("$word ")
+        if (typed.isNotBlank()) {
+            // The strip can take this back: the tap replaced what the user had typed.
+            undoable = UndoableEdit(original = typed, replacement = "$word ")
+            publishUndo(true)
+        } else {
+            clearUndo()
+        }
         learn(previousWord, word)
         previousWord = word.lowercase()
         pendingWord.setLength(0)
@@ -388,6 +429,7 @@ class KeyboardController(
                 .getOrDefault(null) ?: return
         val typed = TextRules.currentWordPrefix(editor.textBeforeCursor().orEmpty())
         if (typed.isNotBlank() && !editor.deleteBeforeCursor(typed.length)) return
+        clearUndo()
         val matched = if (typed.isBlank()) word else TextRules.matchCapitalization(word, typed)
         editor.commit(if (addSpace) "$matched " else matched)
         learn(previousWord, matched)
@@ -403,7 +445,10 @@ class KeyboardController(
         character: String,
         url: String,
     ) {
+        clearUndo()
         if (url.isEmpty()) {
+            // An emoji insert from the panel feeds the most-used-first ordering.
+            EmojiUsageTracker.record(character)
             editor.commit(character)
         } else {
             // Rich content (an inline GIF) needs a content provider owned by the keyboard;
@@ -495,9 +540,49 @@ class KeyboardController(
         }
     }
 
+    /** Reverses the edit the strip is offering to undo, but only while its text is still under the cursor. */
+    private fun undoLastEdit() {
+        val edit = undoable ?: return
+        undoable = null
+        if (edit.replacement.isNotEmpty()) {
+            val stillThere = editor.textBeforeCursor(edit.replacement.length).orEmpty() == edit.replacement
+            if (!stillThere || !editor.deleteBeforeCursor(edit.replacement.length)) {
+                publishUndo(false)
+                return
+            }
+        }
+        if (edit.original.isNotEmpty()) {
+            editor.commit(edit.original)
+            // A restored fragment may be the word still in progress (deletion undo);
+            // a suggestion undo restores exactly the prefix the user had typed.
+            pendingWord.setLength(0)
+            pendingWord.append(edit.original.takeLastWhile { it.isLetter() || it == '\'' || it == '-' })
+        }
+        publishUndo(false)
+        refreshShift()
+        refreshSuggestions()
+    }
+
+    /** Drops the undo offer; every edit except the undo itself starts with this. */
+    private fun clearUndo() {
+        undoable = null
+        publishUndo(false)
+    }
+
+    /** Shows or hides the strip's undo chip, only touching the state when it changes. */
+    private fun publishUndo(available: Boolean) {
+        _state.update { if (it.undoAvailable == available) it else it.copy(undoAvailable = available) }
+    }
+
     private companion object {
         /** Shorter fragments ("a", "I") are not worth learning. */
         const val MIN_LEARNED_WORD_LENGTH = 2
+
+        /**
+         * The text-before-cursor window an undo capture may span; a field longer than this
+         * keeps no undo offer rather than storing a truncated prefix.
+         */
+        const val UNDO_CAPTURE_CHARS = 4096
 
         /** Words of context handed to the engine; the model is a bigram model. */
         const val CONTEXT_WORDS = 2
