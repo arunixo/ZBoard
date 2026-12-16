@@ -39,7 +39,7 @@ Google LLC; this project is not affiliated with Google.*
 
 ## Status
 
-Working prototype, **v2.3.0**.
+Working prototype, **v2.3.1**.
 
 | Check | Result |
 |---|:---:|

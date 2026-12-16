@@ -3,6 +3,22 @@
 All notable changes to ZenithBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.3.1] - 2026-12-16
+
+### Fixed
+
+- **The app now opens.** `MainActivity` built its `ComponentName` in a field
+  initializer, which runs inside the constructor — before the activity's context is
+  attached. `getPackageName()` then threw a `NullPointerException`, the activity failed
+  to instantiate, and every launcher tap closed the app immediately. The value is now
+  computed lazily on first use (from `onResume`), where the context exists. Found by
+  the new emulator launch gate, which installs the APK on a clean Android 10 emulator,
+  fires the launcher intent and fails on any crash — that gate now also blocks releases.
+
+### Notes
+
+- No behaviour changed beyond the launch fix; the gate is CI-only.
+
 ## [2.3.0] - 2026-12-16
 
 ### Added

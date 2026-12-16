@@ -75,7 +75,12 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var packInstaller: PackInstaller
 
-    private val componentName = ComponentName(this, ZenithImeService::class.java).flattenToShortString()
+    // Built on first use: a plain field initializer would run inside the constructor,
+    // before the context is attached — ComponentName(this, …) then calls
+    // getPackageName() on a null base context, the activity fails to instantiate and
+    // the launcher tap dies instantly ("the app never opens"). First use is refresh()
+    // from onResume, long after attach.
+    private val componentName by lazy { ComponentName(this, ZenithImeService::class.java).flattenToShortString() }
     private var enabled by mutableStateOf(false)
     private var selected by mutableStateOf(false)
     private var microphoneGranted by mutableStateOf(false)
