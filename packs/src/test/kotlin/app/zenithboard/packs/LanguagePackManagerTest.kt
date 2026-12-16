@@ -77,14 +77,23 @@ class LanguagePackManagerTest {
     private fun packZip(): ByteArray {
         val bytes = ByteArrayOutputStream()
         ZipOutputStream(bytes).use { zip ->
-            zip.putNextEntry(ZipEntry("dict.txt"))
+            // Entry times are pinned: tests build the zip twice (once for the expected
+            // digest, once as the canned response) and the default wall-clock stamp has
+            // a two-second DOS granularity — crossing that boundary between the two
+            // calls used to make the digest check flake.
+            zip.putNextEntry(ZipEntry("dict.txt").apply { time = PACK_ENTRY_TIME })
             zip.write("# pack\n\u09AC\u09BE\u0982\u09B2\u09BE 20\n".toByteArray())
             zip.closeEntry()
-            zip.putNextEntry(ZipEntry("layout.json"))
+            zip.putNextEntry(ZipEntry("layout.json").apply { time = PACK_ENTRY_TIME })
             zip.write("{}\n".toByteArray())
             zip.closeEntry()
         }
         return bytes.toByteArray()
+    }
+
+    private companion object {
+        /** A fixed entry timestamp so every packZip() call yields byte-identical output. */
+        const val PACK_ENTRY_TIME = 1_700_000_000_000L
     }
 
     private fun manager(http: CannedHttp, repo: SettingsRepository, packsDir: File) =
