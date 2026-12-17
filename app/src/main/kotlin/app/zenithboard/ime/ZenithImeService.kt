@@ -3,9 +3,16 @@ package app.zenithboard.ime
 import android.app.WallpaperManager
 import android.content.Context
 import android.os.Build
+import android.os.Bundle
+import android.util.Size
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InlineSuggestionsRequest
+import android.view.inputmethod.InlineSuggestionsResponse
+import android.widget.LinearLayout
+import android.widget.inline.InlinePresentationSpec
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -67,6 +74,9 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 
 /** The accent colour the system derived from the user's wallpaper, or null when it will not say. */
@@ -160,6 +170,20 @@ class ZenithImeService : ZenithCoreService() {
     private var controller by mutableStateOf<KeyboardController?>(null)
     private var viewOwner: InputViewLifecycleOwner? = null
 
+    /**
+     * The row above the keyboard that holds inline autofill chips (saved passwords).
+     * The chips are opaque platform views: their contents never enter this process,
+     * they exist only while the field is focused, and every path that leaves the field
+     * wipes them.
+     */
+    private var inlineStrip: LinearLayout? = null
+
+    /** Bumped whenever the strip is cleared or a newer response arrives; stale inflations drop out. */
+    private var inlineRenderSeq = 0
+
+    /** One background thread for inflating chip views; shut down with the service. */
+    private var inlineInflateExecutor: ExecutorService? = null
+
     /** The latest settings snapshot, kept so voice routing never blocks on a collect. */
     private var latestSettings by mutableStateOf(UserSettings())
 
@@ -181,7 +205,90 @@ class ZenithImeService : ZenithCoreService() {
         val view = ComposeView(this)
         viewOwner = InputViewLifecycleOwner(view)
         view.setContent { KeyboardContent() }
-        return view
+        // Inline autofill chips ride above the keyboard as platform views; everything
+        // else the keyboard draws stays in the Compose tree below them.
+        val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val strip =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                visibility = View.GONE
+                val pad = (8 * resources.displayMetrics.density).toInt()
+                val padY = (4 * resources.displayMetrics.density).toInt()
+                setPadding(pad, padY, pad, padY)
+            }
+        inlineStrip = strip
+        container.addView(strip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        container.addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return container
+    }
+
+    /**
+     * Saved-password chips (Android 11+ inline autofill): when the focused field is one
+     * the system password manager can fill, the platform asks how the chips should look.
+     * The keyboard only ever receives opaque views to display — never the suggestion
+     * contents — so a saved credential cannot leak through this path, and nothing is
+     * stored: the chips live exactly as long as the field does.
+     */
+    override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        val density = resources.displayMetrics.density
+        fun px(dp: Int): Int = (dp * density).toInt()
+        val chip =
+            InlinePresentationSpec
+                .Builder(Size(px(80), px(32)), Size(px(400), px(48)))
+                .build()
+        return InlineSuggestionsRequest
+            .Builder(listOf(chip))
+            .setMaxSuggestionCount(3)
+            .setExtras(uiExtras)
+            .build()
+    }
+
+    /** Hands the inflated chip views to the strip; runs for every autofill response. */
+    override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse): Boolean {
+        val strip = inlineStrip ?: return false
+        val suggestions = response.inlineSuggestions
+        if (suggestions.isEmpty()) {
+            clearInlineSuggestions()
+            return true
+        }
+        val seq = ++inlineRenderSeq
+        val executor =
+            inlineInflateExecutor ?: Executors.newSingleThreadExecutor().also { inlineInflateExecutor = it }
+        val remaining = AtomicInteger(suggestions.size)
+        val inflated = arrayOfNulls<View>(suggestions.size)
+        for ((index, suggestion) in suggestions.withIndex()) {
+            val size = Size(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            suggestion.inflate(this, size, executor) { view ->
+                inflated[index] = view
+                if (remaining.decrementAndGet() == 0) {
+                    mainExecutor.execute {
+                        // The field may have moved on while the chips inflated: only the
+                        // newest response for the still-focused field gets to render.
+                        if (seq != inlineRenderSeq || inlineStrip !== strip) return@execute
+                        strip.removeAllViews()
+                        var shown = 0
+                        for (chipView in inflated) {
+                            if (chipView != null) {
+                                strip.addView(chipView)
+                                shown++
+                            }
+                        }
+                        strip.visibility = if (shown > 0) View.VISIBLE else View.GONE
+                    }
+                }
+            }
+        }
+        return true
+    }
+
+    /** Drops every chip at once — used whenever the field, the input or the service ends. */
+    private fun clearInlineSuggestions() {
+        inlineRenderSeq++
+        inlineStrip?.let { strip ->
+            strip.removeAllViews()
+            strip.visibility = View.GONE
+        }
     }
 
     override fun onStartInput(
@@ -189,6 +296,7 @@ class ZenithImeService : ZenithCoreService() {
         restarting: Boolean,
     ) {
         super.onStartInput(info, restarting)
+        clearInlineSuggestions()
         controller?.unbind()
         currentEditor = null
         // The editor's hints and the owning app's privacy profile merge here, once,
@@ -214,6 +322,7 @@ class ZenithImeService : ZenithCoreService() {
     }
 
     override fun onFinishInput() {
+        clearInlineSuggestions()
         controller?.unbind()
         controller = null
         currentEditor = null
@@ -223,6 +332,9 @@ class ZenithImeService : ZenithCoreService() {
     }
 
     override fun onDestroy() {
+        clearInlineSuggestions()
+        inlineInflateExecutor?.shutdown()
+        inlineInflateExecutor = null
         optimizer.stopFrameWatch()
         pipeline.release()
         controller?.unbind()

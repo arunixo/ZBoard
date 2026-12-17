@@ -3,6 +3,24 @@
 All notable changes to ZenithBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.4.0] - 2026-12-16
+
+### Added
+
+- **Saved-password chips in the strip.** On Android 11+ the keyboard now participates
+  in the platform's inline autofill: when the focused field matches an entry in the
+  system password manager (Google Password Manager, Bitwarden, …), up to three chips
+  appear in their own row above the keyboard and a tap fills the field. The keyboard
+  never sees what the chips contain — the platform hands over opaque views to display
+  — nothing is written to disk or sent anywhere, and the chips are wiped the moment
+  the field loses focus, the input finishes or the service is destroyed. Falls back to
+  the classic autofill dropdown on older Android or when the password manager does not
+  support inline chips. Guarded by `InlineAutofillSupportTest`.
+
+### Notes
+
+- Test suite: 369 tests (was 367). No typing behaviour changed.
+
 ## [2.3.1] - 2026-12-16
 
 ### Fixed

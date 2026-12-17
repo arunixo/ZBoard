@@ -43,6 +43,7 @@ Statuses: **Implemented** (built and covered by unit tests where testable), **Pa
 | Emoji page | Implemented | `EmojiCatalog`, 150 curated emoji |
 | Emoji suggestions while typing | Implemented | the context reaction bar offers emoji from local rules over the last words (v2.0) |
 | Most-used emoji return first in the panel | Implemented | `EmojiUsageTracker` keeps in-memory counts only — nothing persisted, nothing sent, capped at the 64 most recent (v2.3.0) |
+| Saved-password chips in the strip (inline autofill) | Implemented | Android 11+: opaque platform views in a row above the keyboard; their contents never enter the process, nothing is stored, and they are wiped the moment the field loses focus (v2.4.0) |
 | GIF and sticker search in the keyboard | Implemented | `MediaPanel` + Giphy with the user's own key, lazy grid, debounced search |
 | Rich media insert (`commitContent`) | Partial | GIFs and stickers are inserted as links; inline bitmap insert needs a FileProvider |
 | Clipboard toolbar (cut/copy/paste) | Not in v1.0 | |
@@ -103,7 +104,7 @@ Statuses: **Implemented** (built and covered by unit tests where testable), **Pa
 ## Why some things are missing
 
 v2.0 keeps the keyboard small, private and verifiable: every implemented behaviour is
-exercised by unit tests on the JVM (367 tests at the time of writing), and nothing sends
+exercised by unit tests on the JVM (369 tests at the time of writing), and nothing sends
 content anywhere without an explicit user key and an explicit network purpose. The largest
 remaining gaps — the swipe-from-shift gesture, a floating keyboard and richer inline
 media — are additive features that do not change this
