@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import app.zenithboard.settings.IconPackIds
 
 /** Glyphs drawn on keys and in the tool strip. */
-enum class KeyboardIcon { SHIFT, SHIFT_ON, BACKSPACE, ENTER, MICROPHONE, EMOJI, GIF, SETTINGS, LANGUAGE }
+enum class KeyboardIcon { SHIFT, SHIFT_ON, BACKSPACE, ENTER, MICROPHONE, EMOJI, GIF, CLIPBOARD, SETTINGS, LANGUAGE }
 
 /**
  * A set of key glyphs. Everything is drawn with vector primitives inside a 24x24 box, so a
@@ -65,6 +65,7 @@ abstract class GeometricIconPack(override val id: String, private val filled: Bo
                 KeyboardIcon.MICROPHONE -> microphone(tint)
                 KeyboardIcon.EMOJI -> emoji(tint)
                 KeyboardIcon.GIF -> gif(tint)
+                KeyboardIcon.CLIPBOARD -> clipboard(tint)
                 KeyboardIcon.SETTINGS -> settings(tint)
                 KeyboardIcon.LANGUAGE -> language(tint)
             }
@@ -165,6 +166,26 @@ abstract class GeometricIconPack(override val id: String, private val filled: Bo
         drawLine(tint, Offset(15.6f, 9.4f), Offset(15.6f, 14.6f), strokeWidth = thin())
         drawLine(tint, Offset(15.6f, 9.4f), Offset(18.8f, 9.4f), strokeWidth = thin())
         drawLine(tint, Offset(15.6f, 12f), Offset(18.2f, 12f), strokeWidth = thin())
+    }
+
+    private fun DrawScope.clipboard(tint: Color) {
+        // The board, the spring clip on top of it, and two lines of the sheet inside.
+        drawRoundRect(
+            tint,
+            topLeft = Offset(4f, 5f),
+            size = Size(16f, 16f),
+            cornerRadius = CornerRadius(2.5f, 2.5f),
+            style = stroke(),
+        )
+        drawRoundRect(
+            tint,
+            topLeft = Offset(8.5f, 2.8f),
+            size = Size(7f, 4.6f),
+            cornerRadius = CornerRadius(1.6f, 1.6f),
+            style = stroke(),
+        )
+        drawLine(tint, Offset(7.5f, 12f), Offset(16.5f, 12f), strokeWidth = thin())
+        drawLine(tint, Offset(7.5f, 16f), Offset(13.5f, 16f), strokeWidth = thin())
     }
 
     private fun DrawScope.settings(tint: Color) {

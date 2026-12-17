@@ -1,6 +1,7 @@
 package app.zenithboard.ime
 
 import android.app.WallpaperManager
+import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
@@ -43,6 +44,7 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import app.zenithboard.clipboard.ClipboardHistory
 import app.zenithboard.core.command.CommandRegistry
 import app.zenithboard.core.command.HackerModeController
 import app.zenithboard.core.di.ApplicationScope
@@ -56,9 +58,11 @@ import app.zenithboard.settings.UserSettings
 import app.zenithboard.settings.VoiceProcessingMode
 import app.zenithboard.ui.icons.IconPacks
 import app.zenithboard.ui.keyboard.BuiltinLayouts
+import app.zenithboard.ui.keyboard.ClipboardPanel
 import app.zenithboard.ui.keyboard.KeyboardAction
 import app.zenithboard.ui.keyboard.KeyboardUiState
 import app.zenithboard.ui.keyboard.KeyboardView
+import app.zenithboard.ui.keyboard.MediaKind
 import app.zenithboard.ui.media.MediaPanel
 import app.zenithboard.ui.media.MediaRepository
 import app.zenithboard.ui.theme.KeyboardColors
@@ -184,6 +188,12 @@ class ZenithImeService : ZenithCoreService() {
     /** One background thread for inflating chip views; shut down with the service. */
     private var inlineInflateExecutor: ExecutorService? = null
 
+    // --- Clipboard history (v2.5.0): session-only, in-memory, never written anywhere. ---
+    private val clipboardHistory = ClipboardHistory()
+    private val clipboardPanelEntries = mutableStateOf<List<String>>(emptyList())
+    private var clipboardManager: ClipboardManager? = null
+    private var clipListener: ClipboardManager.OnPrimaryClipChangedListener? = null
+
     /** The latest settings snapshot, kept so voice routing never blocks on a collect. */
     private var latestSettings by mutableStateOf(UserSettings())
 
@@ -291,6 +301,71 @@ class ZenithImeService : ZenithCoreService() {
         }
     }
 
+    /**
+     * Watches the clipboard while a field is focused so the panel can offer recent
+     * copies. The listener only lives between input start and finish, and recording
+     * stops the moment the field turns private — an incognito or password field
+     * contributes nothing to the history.
+     */
+    private fun registerClipboardListener() {
+        if (clipListener != null) return
+        val manager = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboardManager = manager
+        val listener = ClipboardManager.OnPrimaryClipChangedListener { onPrimaryClipChanged() }
+        clipListener = listener
+        manager.addPrimaryClipChangedListener(listener)
+    }
+
+    private fun unregisterClipboardListener() {
+        val listener = clipListener ?: return
+        clipboardManager?.removePrimaryClipChangedListener(listener)
+        clipListener = null
+        clipboardManager = null
+    }
+
+    /** True while the focused field forbids us from keeping anything around. */
+    private fun clipboardPrivate(): Boolean {
+        val field = controller?.currentFieldContext ?: return false
+        return field.incognito || field.password
+    }
+
+    private fun onPrimaryClipChanged() {
+        if (clipboardPrivate()) return
+        val text = currentClipboardText() ?: return
+        clipboardHistory.record(text)
+        refreshClipboardPanel()
+    }
+
+    /** The clipboard's current plain text, capped like a stored entry; null when there is none. */
+    private fun currentClipboardText(): String? {
+        val clip = clipboardManager?.primaryClip ?: return null
+        if (clip.itemCount == 0) return null
+        return clip.getItemAt(0).text?.toString()?.take(ClipboardHistory.MAX_ENTRY_CHARS)
+    }
+
+    /**
+     * Rebuilds the panel's list: the live clipboard first (so a copy made before
+     * this keyboard saw it still shows up), then this session's history. A private
+     * field shows nothing at all.
+     */
+    private fun refreshClipboardPanel() {
+        if (clipboardPrivate()) {
+            clipboardPanelEntries.value = emptyList()
+            return
+        }
+        val live = currentClipboardText()?.takeIf { it.isNotBlank() }
+        clipboardPanelEntries.value =
+            buildList {
+                if (live != null) add(live)
+                for (entry in clipboardHistory.snapshot()) if (entry != live) add(entry)
+            }
+    }
+
+    private fun clearClipboardHistory() {
+        clipboardHistory.clear()
+        refreshClipboardPanel()
+    }
+
     override fun onStartInput(
         info: EditorInfo?,
         restarting: Boolean,
@@ -319,10 +394,12 @@ class ZenithImeService : ZenithCoreService() {
                     created.onCommand = { id, argument -> runCommand(id, argument) }
                 }
             }
+        registerClipboardListener()
     }
 
     override fun onFinishInput() {
         clearInlineSuggestions()
+        unregisterClipboardListener()
         controller?.unbind()
         controller = null
         currentEditor = null
@@ -333,6 +410,9 @@ class ZenithImeService : ZenithCoreService() {
 
     override fun onDestroy() {
         clearInlineSuggestions()
+        unregisterClipboardListener()
+        clipboardHistory.clear()
+        clipboardPanelEntries.value = emptyList()
         inlineInflateExecutor?.shutdown()
         inlineInflateExecutor = null
         optimizer.stopFrameWatch()
@@ -483,20 +563,36 @@ class ZenithImeService : ZenithCoreService() {
             current?.setVoiceListening(voiceState == VoiceState.Listening || voiceState == VoiceState.Processing)
         }
 
+        // The clipboard panel rebuilds the moment it opens: the live clip joins the
+        // session history, and a private field resolves to an empty list.
+        LaunchedEffect(keyboard.openPanel) {
+            if (keyboard.openPanel == MediaKind.CLIPBOARD) refreshClipboardPanel()
+        }
+
         Box(Modifier.fillMaxWidth()) {
             KeyboardView(
                 theme = theme,
                 state = keyboard,
                 onAction = { action -> dispatchAction(current, action) },
                 mediaPanel = { kind ->
-                    MediaPanel(
-                        kind = kind,
-                        repository = media,
-                        fieldIncognito = current?.fieldIncognito ?: false,
-                        colors = theme.colors,
-                        iconPack = IconPacks.byId(theme.iconPackId),
-                        onAction = { action -> dispatchAction(current, action) },
-                    )
+                    if (kind == MediaKind.CLIPBOARD) {
+                        ClipboardPanel(
+                            entries = clipboardPanelEntries.value,
+                            colors = theme.colors,
+                            iconPack = IconPacks.byId(theme.iconPackId),
+                            onAction = { action -> dispatchAction(current, action) },
+                            onClear = { clearClipboardHistory() },
+                        )
+                    } else {
+                        MediaPanel(
+                            kind = kind,
+                            repository = media,
+                            fieldIncognito = current?.fieldIncognito ?: false,
+                            colors = theme.colors,
+                            iconPack = IconPacks.byId(theme.iconPackId),
+                            onAction = { action -> dispatchAction(current, action) },
+                        )
+                    }
                 },
                 pack = pack ?: BuiltinLayouts.english,
                 animationsEnabled = animationsOn,

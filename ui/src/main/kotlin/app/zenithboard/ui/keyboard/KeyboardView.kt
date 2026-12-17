@@ -210,6 +210,9 @@ private fun ToolStrip(colors: KeyboardColors, iconPack: IconPack, state: Keyboar
         ToolKey(KeyboardIcon.GIF, if (state.openPanel == MediaKind.GIF) colors.accent else colors.stripText, iconPack) {
             onAction(togglePanel(MediaKind.GIF, state.openPanel))
         }
+        ToolKey(KeyboardIcon.CLIPBOARD, if (state.openPanel == MediaKind.CLIPBOARD) colors.accent else colors.stripText, iconPack) {
+            onAction(togglePanel(MediaKind.CLIPBOARD, state.openPanel))
+        }
         Box(Modifier.width(1.dp).height(22.dp).background(colors.divider.toColor()))
         // Context reactions replace the word suggestions while the text calls for them.
         // An available undo sits in front of either and disappears with the next edit.

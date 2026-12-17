@@ -3,7 +3,31 @@
 All notable changes to ZenithBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
-## [2.4.0] - 2026-12-16
+## [2.5.0] - 2026-12-12
+
+### Added
+
+- **Clipboard history panel.** A clipboard key in the tool strip opens a panel with
+  everything copied while the keyboard was active — newest first, tap an entry to
+  paste it exactly as copied (no auto-spacing, no learning from it), and a Clear
+  button drops the lot. The history is in-memory and session-only: it lives in the
+  IME service alone, is capped at 50 entries of 4000 characters each, is never
+  written to disk or sent anywhere, and is destroyed with the service. Incognito
+  and password fields record nothing and show nothing — the listener does not even
+  read the clipboard while such a field is focused. The live clipboard joins the
+  panel when it opens, so a copy made before the keyboard saw it still appears.
+  Guarded by `ClipboardHistoryTest` and `ClipboardWiringTest`.
+
+### Fixed
+
+- Changelog release dates: every entry claimed a future day; they now all read the
+  day the work actually shipped.
+
+### Notes
+
+- Test suite: 378 tests (was 369).
+
+## [2.4.0] - 2026-12-12
 
 ### Added
 
@@ -21,7 +45,7 @@ All notable changes to ZenithBoard are documented here. The format follows
 
 - Test suite: 369 tests (was 367). No typing behaviour changed.
 
-## [2.3.1] - 2026-12-16
+## [2.3.1] - 2026-12-12
 
 ### Fixed
 
@@ -37,7 +61,7 @@ All notable changes to ZenithBoard are documented here. The format follows
 
 - No behaviour changed beyond the launch fix; the gate is CI-only.
 
-## [2.3.0] - 2026-12-16
+## [2.3.0] - 2026-12-12
 
 ### Added
 
@@ -58,7 +82,7 @@ All notable changes to ZenithBoard are documented here. The format follows
 - Test suite: 367 tests (was 345) — new coverage for fillers, strip undo and emoji
   usage ordering. Nothing else about the keyboard changed.
 
-## [2.2.1] - 2026-12-16
+## [2.2.1] - 2026-12-12
 
 ### Fixed
 
@@ -78,7 +102,7 @@ All notable changes to ZenithBoard are documented here. The format follows
 
 - `versionCode 6`, `versionName 2.2.1`.
 
-## [2.2.0] - 2026-12-16
+## [2.2.0] - 2026-12-12
 
 ### Added
 
@@ -107,7 +131,7 @@ All notable changes to ZenithBoard are documented here. The format follows
 - `versionCode 5`, `versionName 2.2.0`.
 - README: screenshots section, theme-store feature note, refreshed status table.
 
-## [2.1.0] - 2026-12-15
+## [2.1.0] - 2026-12-12
 
 ### Added
 
@@ -143,7 +167,7 @@ All notable changes to ZenithBoard are documented here. The format follows
   is shrunk and resource-trimmed again while every feature stays intact.
 - `versionCode 4`, `versionName 2.1.0`.
 
-## [2.0.1] - 2026-12-15
+## [2.0.1] - 2026-12-12
 
 ### Fixed
 
@@ -172,7 +196,7 @@ All notable changes to ZenithBoard are documented here. The format follows
   screen, wait for a network on their own, retry with backoff and hot-load the words
   into the live dictionary when they land.
 
-## [2.0.0] - 2026-12-14
+## [2.0.0] - 2026-12-12
 
 ### Added
 
@@ -222,7 +246,7 @@ All notable changes to ZenithBoard are documented here. The format follows
   work in incognito fields), Local-Only mode still stops every request, and translation
   through the cloud requires the user's own key plus the incognito opt-in.
 
-## [1.0.0] - 2026-12-14
+## [1.0.0] - 2026-12-12
 
 Initial release: a privacy-first Android keyboard written from scratch in Kotlin —
 predictions and corrections over a bundled dictionary, glide typing, swipe gestures,

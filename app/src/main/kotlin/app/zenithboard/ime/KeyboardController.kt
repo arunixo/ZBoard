@@ -221,6 +221,7 @@ class KeyboardController(
             is KeyboardAction.OpenPanel -> _state.update { it.copy(openPanel = action.kind) }
             KeyboardAction.ClosePanel -> _state.update { it.copy(openPanel = null) }
             is KeyboardAction.InsertMedia -> insertMedia(action.item.title, action.item.fullUrl)
+            is KeyboardAction.PasteClip -> pasteClip(action.text)
             is KeyboardAction.Function -> handleFunction(action.key)
             is KeyboardAction.SetOneHanded -> {
                 onOneHandedChange?.invoke(action.side)
@@ -257,6 +258,20 @@ class KeyboardController(
         pendingWord.setLength(0)
         refreshShift()
         refreshSuggestions()
+    }
+
+    /**
+     * Lands a clipboard entry exactly as it was copied: no auto-spaced boundary, no
+     * learning from it, and the panel closes so the user sees where it went.
+     */
+    private fun pasteClip(text: String) {
+        if (text.isEmpty()) return
+        clearUndo()
+        editor.commit(text)
+        pendingWord.setLength(0)
+        refreshShift()
+        refreshSuggestions()
+        _state.update { it.copy(openPanel = null) }
     }
 
     /** Mirrors the voice session so the microphone key can show that it is live. */

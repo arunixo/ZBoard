@@ -72,6 +72,9 @@ sealed interface KeyboardAction {
     data object ClosePanel : KeyboardAction
     data class InsertMedia(val item: MediaItem) : KeyboardAction
 
+    /** Paste a clipboard-history entry exactly as it was copied. */
+    data class PasteClip(val text: String) : KeyboardAction
+
     /** Press a function key: sticky Ctrl/Alt arm themselves, the rest send a keycode. */
     data class Function(val key: FunctionKey) : KeyboardAction
 
@@ -99,6 +102,9 @@ enum class MediaKind(val path: String) {
     EMOJI(""),
     GIF("gifs"),
     STICKERS("stickers"),
+
+    /** The session's clipboard history; not a media kind, but it replaces the keys the same way. */
+    CLIPBOARD(""),
 }
 
 /** Everything the keyboard needs to draw one frame. */
