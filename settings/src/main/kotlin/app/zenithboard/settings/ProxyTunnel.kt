@@ -68,6 +68,7 @@ class ProxyTunnel
             val hasCredential = when (purpose) {
                 NetworkPurpose.VOICE_TRANSCRIPTION -> !settings.voiceApiKey.isNullOrBlank()
                 NetworkPurpose.TRANSLATION -> !settings.translationApiKey.isNullOrBlank()
+                NetworkPurpose.AI_WRITING -> !settings.translationApiKey.isNullOrBlank()
                 NetworkPurpose.GIF_SEARCH -> !settings.gifApiKey.isNullOrBlank()
                 else -> true
             }

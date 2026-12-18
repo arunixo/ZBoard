@@ -3,6 +3,7 @@ package app.zenithboard.ui.keyboard
 import android.view.KeyEvent
 import app.zenithboard.core.layout.OneHandedSide
 import app.zenithboard.core.translate.TranslationResult
+import app.zenithboard.core.writing.AiWritingAction
 import app.zenithboard.ui.media.MediaItem
 
 /**
@@ -95,6 +96,15 @@ sealed interface KeyboardAction {
         val accepted: Boolean,
         val edited: String,
     ) : KeyboardAction
+
+    /** Run an AI writing tool over the current selection. */
+    data class RunAiWriting(val action: AiWritingAction) : KeyboardAction
+
+    /** The user accepted or dismissed the AI writing result; [edited] replaces the selection. */
+    data class ResolveWriting(
+        val accepted: Boolean,
+        val edited: String,
+    ) : KeyboardAction
 }
 
 /** The panels that replace the keys while they are open. */
@@ -129,6 +139,10 @@ data class KeyboardUiState(
     val undoAvailable: Boolean = false,
     /** A transcript awaiting accept/edit (the translation overlay); null shows the keys. */
     val pendingTranslation: TranslationResult? = null,
+    /** The writing tools offered over the current selection; empty while nothing is selected. */
+    val aiActions: List<AiWritingAction> = emptyList(),
+    /** An AI writing result awaiting accept/edit; null when no request is pending. */
+    val pendingWriting: TranslationResult? = null,
     /** Whether key presses tick the vibration motor (the user's setting, per session). */
     val hapticsEnabled: Boolean = true,
 )

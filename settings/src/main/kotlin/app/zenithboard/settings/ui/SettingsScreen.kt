@@ -136,7 +136,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
 
             SectionTitle("API keys")
             KeyField("Voice transcription key", current.voiceApiKey, ApiKeyKind.VOICE, viewModel)
-            KeyField("Translation key", current.translationApiKey, ApiKeyKind.TRANSLATION, viewModel)
+            KeyField("OpenAI key (translation + AI writing)", current.translationApiKey, ApiKeyKind.TRANSLATION, viewModel)
             KeyField("GIF search key", current.gifApiKey, ApiKeyKind.GIF, viewModel)
             Spacer(Modifier.height(24.dp))
         }

@@ -61,6 +61,7 @@ import app.zenithboard.core.layout.KeyDefinition
 import app.zenithboard.core.layout.LanguagePack
 import app.zenithboard.core.layout.LayoutGeometry
 import app.zenithboard.core.layout.OneHandedSide
+import app.zenithboard.core.writing.AiWritingAction
 import app.zenithboard.ui.icons.IconPack
 import app.zenithboard.ui.icons.IconPacks
 import app.zenithboard.ui.icons.KeyIcon
@@ -122,12 +123,23 @@ fun KeyboardView(
         ToolStrip(colors, iconPack, state, onAction)
         val panel = state.openPanel
         val pending = state.pendingTranslation
+        val writing = state.pendingWriting
         when {
             state.paletteOpen ->
                 CommandPalette(
                     colors = colors,
                     onRun = { command, argument -> onAction(KeyboardAction.RunCommand(command.id, argument)) },
                     onClose = { onAction(KeyboardAction.TogglePalette) },
+                )
+
+            writing != null ->
+                TranslationOverlay(
+                    colors = colors,
+                    pending = writing,
+                    onResolve = { accepted, edited -> onAction(KeyboardAction.ResolveWriting(accepted, edited)) },
+                    originalLabel = "Text: ",
+                    engineLine = "AI writing",
+                    editPlaceholder = "Rewritten text",
                 )
 
             pending != null ->
@@ -217,10 +229,15 @@ private fun ToolStrip(colors: KeyboardColors, iconPack: IconPack, state: Keyboar
         // Context reactions replace the word suggestions while the text calls for them.
         // An available undo sits in front of either and disappears with the next edit.
         val entries =
-            remember(state.reactions, state.suggestions, state.undoAvailable) {
+            remember(state.reactions, state.suggestions, state.undoAvailable, state.aiActions) {
                 buildList {
                     if (state.undoAvailable) add(SuggestionEntry(UNDO_CHIP, isReaction = false, isUndo = true))
-                    if (state.reactions.isNotEmpty()) {
+                    if (state.aiActions.isNotEmpty()) {
+                        // A live selection swaps the suggestions for the writing tools.
+                        for (action in state.aiActions) {
+                            add(SuggestionEntry(aiLabel(action), isReaction = false, aiAction = action))
+                        }
+                    } else if (state.reactions.isNotEmpty()) {
                         addAll(state.reactions.take(SUGGESTION_SLOTS).map { SuggestionEntry(it, isReaction = true) })
                     } else {
                         addAll(state.suggestions.take(SUGGESTION_SLOTS).map { SuggestionEntry(it, isReaction = false) })
@@ -246,6 +263,7 @@ private fun ToolStrip(colors: KeyboardColors, iconPack: IconPack, state: Keyboar
                             enabled = entry.text.isNotEmpty(),
                         ) {
                             when {
+                                entry.aiAction != null -> currentOnAction(KeyboardAction.RunAiWriting(entry.aiAction))
                                 entry.isUndo -> currentOnAction(KeyboardAction.UndoLastEdit)
                                 entry.isReaction -> currentOnAction(KeyboardAction.Type(entry.text))
                                 else -> {
@@ -269,11 +287,21 @@ private fun ToolStrip(colors: KeyboardColors, iconPack: IconPack, state: Keyboar
     }
 }
 
-/** One tappable entry of the suggestion strip: a word suggestion, a context reaction or the undo chip. */
+/** Short strip labels for the writing tools; localized with the rest of the UI later. */
+private fun aiLabel(action: AiWritingAction): String =
+    when (action) {
+        AiWritingAction.REWRITE -> "Rewrite"
+        AiWritingAction.FORMAL -> "Formal"
+        AiWritingAction.CASUAL -> "Casual"
+        AiWritingAction.FIX -> "Fix grammar"
+    }
+
+/** One tappable entry of the suggestion strip: a word suggestion, a context reaction, the undo chip or a writing tool. */
 private data class SuggestionEntry(
     val text: String,
     val isReaction: Boolean,
     val isUndo: Boolean = false,
+    val aiAction: AiWritingAction? = null,
 )
 
 @Composable

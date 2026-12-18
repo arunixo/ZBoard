@@ -4,6 +4,7 @@ package app.zenithboard.core.privacy
 enum class NetworkPurpose(val sendsUserContent: Boolean, val needsCredential: Boolean) {
     VOICE_TRANSCRIPTION(sendsUserContent = true, needsCredential = true),
     TRANSLATION(sendsUserContent = true, needsCredential = true),
+    AI_WRITING(sendsUserContent = true, needsCredential = true),
     GIF_SEARCH(sendsUserContent = true, needsCredential = true),
     LANGUAGE_PACK_DOWNLOAD(sendsUserContent = false, needsCredential = false),
     UPDATE_CHECK(sendsUserContent = false, needsCredential = false),

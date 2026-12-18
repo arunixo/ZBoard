@@ -3,6 +3,34 @@
 All notable changes to ZenithBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.6.0] - 2026-12-12
+
+### Added
+
+- **AI writing tools over a selection.** Select text and the strip swaps its word
+  suggestions for four tools — Rewrite, Formal, Casual, Fix grammar. Each one sends
+  only the selected text to the user's own OpenAI-compatible key (the existing
+  translation key, relabelled "OpenAI key (translation + AI writing)") and brings
+  back a result in the review overlay: edit it, Commit replaces the selection,
+  Discard leaves it untouched. Nothing is stored or learned from either side. The
+  call passes the same privacy gate as translation — Local-Only mode and incognito
+  fields refuse before anything leaves the device, with a toast saying why, and a
+  missing key points at settings. `ApiWritingEngineTest` (5) and
+  `AiWritingWiringTest` (2) lock the engine and every seam.
+
+### Fixed
+
+- **The voice translation overlay never appeared.** The coordinator held the
+  finished translation for the overlay, but nothing ever copied it into the view's
+  state, and the next keyboard update wiped it — so a translated transcript was
+  silently dropped. The service now syncs the coordinator's pending result into the
+  overlay (the same overlay the AI writing tools reuse), and the accept path is
+  unchanged.
+
+### Notes
+
+- Test suite: 385 tests (was 378).
+
 ## [2.5.0] - 2026-12-12
 
 ### Added

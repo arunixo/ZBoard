@@ -13,6 +13,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InlineSuggestionsRequest
 import android.view.inputmethod.InlineSuggestionsResponse
 import android.widget.LinearLayout
+import android.widget.Toast
 import android.widget.inline.InlinePresentationSpec
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -51,6 +52,8 @@ import app.zenithboard.core.di.ApplicationScope
 import app.zenithboard.core.layout.LanguagePack
 import app.zenithboard.core.privacy.PrivacyGuard
 import app.zenithboard.core.privacy.PrivacyStateFlow
+import app.zenithboard.core.translate.TranslationResult
+import app.zenithboard.core.writing.AiWritingAction
 import app.zenithboard.engine.FieldContext
 import app.zenithboard.engine.PredictiveEngine
 import app.zenithboard.settings.SettingsRepository
@@ -68,6 +71,7 @@ import app.zenithboard.ui.media.MediaRepository
 import app.zenithboard.ui.theme.KeyboardColors
 import app.zenithboard.ui.theme.ThemeManager
 import app.zenithboard.ui.theme.toColor
+import app.zenithboard.voice.ApiWritingEngine
 import app.zenithboard.voice.VoiceInputManager
 import app.zenithboard.voice.VoiceOverlay
 import app.zenithboard.voice.VoiceState
@@ -156,6 +160,8 @@ class ZenithImeService : ZenithCoreService() {
     @Inject lateinit var detector: ContextDetector
 
     @Inject lateinit var coordinator: VoiceTranslationCoordinator
+
+    @Inject lateinit var writing: ApiWritingEngine
 
     @Inject lateinit var packInstaller: PackInstaller
 
@@ -386,15 +392,30 @@ class ZenithImeService : ZenithCoreService() {
                     created.onVoiceToggle = { toggleVoice() }
                     created.onCommand = { id, argument -> runCommand(id, argument) }
                     created.onOneHandedChange = { side -> applicationScope.launch { settings.setOneHanded(side) } }
+                    created.onAiWriting = { action -> runAiWriting(action) }
                 }
             }.getOrElse {
                 PrivacyGuard.logThrowable(TAG, "controller creation failed; rebuilding", it)
                 controllerFactory.create(editor, field.context).also { created ->
                     created.onVoiceToggle = { toggleVoice() }
                     created.onCommand = { id, argument -> runCommand(id, argument) }
+                    created.onAiWriting = { action -> runAiWriting(action) }
                 }
             }
         registerClipboardListener()
+    }
+
+    /** Selection changes drive the strip: with text selected the writing tools appear. */
+    override fun onUpdateSelection(
+        selStart: Int,
+        selEnd: Int,
+        candidatesStart: Int,
+        candidatesEnd: Int,
+        composingStart: Int,
+        composingEnd: Int,
+    ) {
+        super.onUpdateSelection(selStart, selEnd, candidatesStart, candidatesEnd, composingStart, composingEnd)
+        controller?.onSelectionChanged(selStart != selEnd)
     }
 
     override fun onFinishInput() {
@@ -461,6 +482,7 @@ class ZenithImeService : ZenithCoreService() {
                 controllerFactory.create(currentEditor ?: InputConnectionEditor(null, null), context).also { created ->
                     created.onVoiceToggle = { toggleVoice() }
                     created.onCommand = { id, argument -> runCommand(id, argument) }
+                    created.onAiWriting = { action -> runAiWriting(action) }
                 }
         }
     }
@@ -532,6 +554,45 @@ class ZenithImeService : ZenithCoreService() {
             false
         }
 
+    /**
+     * Runs an AI writing tool over the current selection with the user's own key.
+     * Only the selected text leaves the device, only after the network policy has
+     * allowed it, and the result waits in the overlay for the user's decision —
+     * nothing is committed, stored or learned without their tap.
+     */
+    private fun runAiWriting(action: AiWritingAction) {
+        val target = controller ?: return
+        val fieldIncognito = target.fieldIncognito
+        val text = currentEditor?.selectedText()?.trim().orEmpty()
+        if (text.isEmpty()) return
+        applicationScope.launch {
+            val outcome =
+                runCatching { writing.rewrite(text, action, fieldIncognito) }
+                    .getOrElse { failure ->
+                        PrivacyGuard.logThrowable(TAG, "ai writing failed", failure)
+                        ApiWritingEngine.Outcome.Failed
+                    }
+            when (outcome) {
+                is ApiWritingEngine.Outcome.Done ->
+                    target.setPendingWriting(TranslationResult(text, outcome.text, "", "", usedLocal = false))
+
+                ApiWritingEngine.Outcome.NoKey ->
+                    aiWritingToast("Add an OpenAI key in ZenithBoard settings to use AI writing tools.")
+
+                ApiWritingEngine.Outcome.Blocked ->
+                    aiWritingToast("AI writing is off in Local-Only mode or this incognito field.")
+
+                ApiWritingEngine.Outcome.Failed ->
+                    aiWritingToast("AI writing could not reach the service.")
+            }
+        }
+    }
+
+    /** A message the user sees instead of a silent no-op; toasts must be raised on the main thread. */
+    private fun aiWritingToast(message: String) {
+        mainExecutor.execute { Toast.makeText(this@ZenithImeService, message, Toast.LENGTH_SHORT).show() }
+    }
+
     @Composable
     private fun KeyboardContent() {
         val current = controller
@@ -551,6 +612,13 @@ class ZenithImeService : ZenithCoreService() {
             hackerMode.restore(userSettings.developerMode, userSettings.oneHanded)
             val mode = hackerMode.mode.value
             current?.setUiConfiguration(mode.hacker, mode.oneHanded, userSettings.hapticsEnabled)
+        }
+
+        // A finished translation becomes the overlay the user sees. Without this leg
+        // the coordinator's result waits where nothing ever looks, and the next state
+        // emission wipes it — the overlay would never appear.
+        LaunchedEffect(current) {
+            coordinator.pending.collect { result -> current?.setPendingTranslation(result) }
         }
 
         // The overlay's lifecycle lives here: when the controller drops the pending

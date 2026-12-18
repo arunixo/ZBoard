@@ -35,6 +35,14 @@ fun TranslationOverlay(
     pending: TranslationResult,
     onResolve: (Boolean, String) -> Unit,
     modifier: Modifier = Modifier,
+    /** What the first line calls the source text: a dictation says "Spoken:", a writing tool says "Text:". */
+    originalLabel: String = "Spoken: ",
+    /** The small line under the source; null hides it. */
+    engineLine: String? =
+        (if (pending.usedLocal) "Offline engine" else "Cloud engine") +
+            " ${pending.sourceLanguage} > ${pending.targetLanguage}",
+    /** Placeholder of the editable result field. */
+    editPlaceholder: String = "Translation",
 ) {
     var edited by remember(pending) { mutableStateOf(pending.translated) }
     Column(
@@ -47,22 +55,22 @@ fun TranslationOverlay(
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
-            text = "Spoken: " + pending.original,
+            text = originalLabel + pending.original,
             color = colors.panelText.toColor(),
             fontSize = 13.sp,
         )
-        Text(
-            text =
-                (if (pending.usedLocal) "Offline engine" else "Cloud engine") +
-                    " ${pending.sourceLanguage} > ${pending.targetLanguage}",
-            color = colors.accent.toColor(),
-            fontSize = 11.sp,
-        )
+        if (engineLine != null) {
+            Text(
+                text = engineLine,
+                color = colors.accent.toColor(),
+                fontSize = 11.sp,
+            )
+        }
         OutlinedTextField(
             value = edited,
             onValueChange = { edited = it },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Translation", color = colors.panelText.toColor()) },
+            placeholder = { Text(editPlaceholder, color = colors.panelText.toColor()) },
         )
         Row {
             TextButton(onClick = { edited = pending.original }) { Text("Swap") }

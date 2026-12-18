@@ -7,6 +7,7 @@ import app.zenithboard.core.privacy.AnalyticsEvent
 import app.zenithboard.core.privacy.AnalyticsGate
 import app.zenithboard.core.text.TextRules
 import app.zenithboard.core.translate.TranslationResult
+import app.zenithboard.core.writing.AiWritingAction
 import app.zenithboard.engine.FieldContext
 import app.zenithboard.engine.Suggestion
 import app.zenithboard.engine.SuggestionKind
@@ -108,6 +109,9 @@ class KeyboardController(
     /** Persists a one-handed change made from the dock strip. */
     var onOneHandedChange: ((OneHandedSide) -> Unit)? = null
 
+    /** Runs an AI writing tool over the current selection; set by the input method. */
+    var onAiWriting: ((AiWritingAction) -> Unit)? = null
+
     /**
      * Applies the layout-affecting settings; safe to call whenever settings change. The
      * Hacker Mode controller decides the mode; the controller only carries it onto the
@@ -140,6 +144,8 @@ class KeyboardController(
                 openPanel = null,
                 paletteOpen = false,
                 pendingTranslation = null,
+                pendingWriting = null,
+                aiActions = emptyList(),
                 voiceListening = false,
                 ctrlArmed = false,
                 altArmed = false,
@@ -150,6 +156,34 @@ class KeyboardController(
     /** Offers a transcript translation to the overlay (or clears it). */
     fun setPendingTranslation(result: TranslationResult?) {
         _state.update { if (it.pendingTranslation == result) it else it.copy(pendingTranslation = result) }
+    }
+
+    /** Offers an AI writing result to the overlay (or clears it). */
+    fun setPendingWriting(result: TranslationResult?) {
+        _state.update { if (it.pendingWriting == result) it else it.copy(pendingWriting = result) }
+    }
+
+    /**
+     * The field's selection changed: with text selected the strip offers the writing
+     * tools instead of word suggestions, and with no selection it offers them not.
+     */
+    fun onSelectionChanged(hasSelection: Boolean) {
+        val actions = if (hasSelection) AiWritingAction.entries else emptyList()
+        _state.update { if (it.aiActions == actions) it else it.copy(aiActions = actions) }
+    }
+
+    /** Landed the AI writing result: [edited] replaces the selection, or nothing happens. */
+    fun resolveWriting(
+        accepted: Boolean,
+        edited: String,
+    ) {
+        if (accepted && edited.isNotBlank()) {
+            clearUndo()
+            // A commit while the field still has a selection replaces it — the tool's
+            // whole point is to swap the selected text, never to insert beside it.
+            editor.commit(edited)
+        }
+        _state.update { it.copy(pendingWriting = null) }
     }
 
     /** Prepares the controller for a new field. [context] comes from the editor's flags. */
@@ -176,6 +210,7 @@ class KeyboardController(
         onVoiceToggle = null
         onCommand = null
         onOneHandedChange = null
+        onAiWriting = null
         ctrlArmed = false
         altArmed = false
         _state.value = KeyboardUiState(hackerMode = developerMode, oneHanded = oneHandedSide, hapticsEnabled = hapticsEnabled)
@@ -202,6 +237,7 @@ class KeyboardController(
     val currentFieldContext: FieldContext get() = fieldContext
 
     fun handle(action: KeyboardAction) {
+        if (handleAiAction(action)) return
         when (action) {
             is KeyboardAction.Type -> type(action.text)
             KeyboardAction.Backspace -> backspace()
@@ -239,6 +275,30 @@ class KeyboardController(
             is KeyboardAction.ResolveTranslation -> resolveTranslation(action.accepted, action.edited)
         }
     }
+
+    /**
+     * The AI writing actions live outside [handle]'s big `when` — they are their own
+     * little state machine (one overlay at a time) and keep the main dispatch readable.
+     *
+     * @return true when [action] was one of theirs and has been dealt with.
+     */
+    private fun handleAiAction(action: KeyboardAction): Boolean =
+        when (action) {
+            is KeyboardAction.RunAiWriting -> {
+                // One overlay at a time: a second tap waits until the first result lands.
+                if (state.value.pendingWriting == null && state.value.pendingTranslation == null) {
+                    onAiWriting?.invoke(action.action)
+                }
+                true
+            }
+
+            is KeyboardAction.ResolveWriting -> {
+                resolveWriting(action.accepted, action.edited)
+                true
+            }
+
+            else -> false
+        }
 
     /** Types text that arrived as a whole (voice typing). */
     fun commitWholeText(text: String) {

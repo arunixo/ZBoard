@@ -7,6 +7,7 @@ import app.zenithboard.core.translate.TranslationEngine
 import app.zenithboard.settings.HttpClientProvider
 import app.zenithboard.settings.SettingsRepository
 import app.zenithboard.voice.ApiTranslationEngine
+import app.zenithboard.voice.ApiWritingEngine
 import app.zenithboard.voice.AudioCapture
 import app.zenithboard.voice.CloudSpeech
 import app.zenithboard.voice.CloudSpeechEngine
@@ -65,4 +66,13 @@ object VoiceModule {
         settings: SettingsRepository,
         @IoDispatcher io: CoroutineDispatcher,
     ): TranslationEngine = ApiTranslationEngine(http, settings, io)
+
+    /** The AI writing tools share the chat endpoint and the translation key. */
+    @Provides
+    @Singleton
+    fun provideWritingEngine(
+        http: HttpClientProvider,
+        settings: SettingsRepository,
+        @IoDispatcher io: CoroutineDispatcher,
+    ): ApiWritingEngine = ApiWritingEngine(http, settings, io)
 }
