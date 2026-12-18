@@ -237,7 +237,6 @@ class KeyboardController(
     val currentFieldContext: FieldContext get() = fieldContext
 
     fun handle(action: KeyboardAction) {
-        if (handleAiAction(action)) return
         when (action) {
             is KeyboardAction.Type -> type(action.text)
             KeyboardAction.Backspace -> backspace()
@@ -273,32 +272,26 @@ class KeyboardController(
             }
 
             is KeyboardAction.ResolveTranslation -> resolveTranslation(action.accepted, action.edited)
+            is KeyboardAction.RunAiWriting, is KeyboardAction.ResolveWriting -> handleAiAction(action)
         }
     }
 
     /**
-     * The AI writing actions live outside [handle]'s big `when` — they are their own
-     * little state machine (one overlay at a time) and keep the main dispatch readable.
-     *
-     * @return true when [action] was one of theirs and has been dealt with.
+     * The AI writing actions: their own little state machine (one overlay at a
+     * time), kept out of [handle]'s big `when` so its complexity stays readable.
      */
-    private fun handleAiAction(action: KeyboardAction): Boolean =
+    private fun handleAiAction(action: KeyboardAction) {
         when (action) {
-            is KeyboardAction.RunAiWriting -> {
+            is KeyboardAction.RunAiWriting ->
                 // One overlay at a time: a second tap waits until the first result lands.
                 if (state.value.pendingWriting == null && state.value.pendingTranslation == null) {
                     onAiWriting?.invoke(action.action)
                 }
-                true
-            }
 
-            is KeyboardAction.ResolveWriting -> {
-                resolveWriting(action.accepted, action.edited)
-                true
-            }
-
-            else -> false
+            is KeyboardAction.ResolveWriting -> resolveWriting(action.accepted, action.edited)
+            else -> Unit
         }
+    }
 
     /** Types text that arrived as a whole (voice typing). */
     fun commitWholeText(text: String) {
