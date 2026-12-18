@@ -3,6 +3,27 @@
 All notable changes to ZenithBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.7.0] - 2026-12-12
+
+### Added
+
+- **Squiggly underlines — the system spell checker.** ZenithBoard now offers
+  itself as a spell checking service: enable it in *Settings → System → Languages
+  & input → Spell checking* and standard text fields anywhere on the phone get
+  red underlines under misspelled words, with the platform's own suggestion
+  popup — driven by the keyboard's bundled 114k-word dictionary. It checks each
+  word on the spot; the checked text never leaves the process, nothing is stored,
+  and only English sessions are marked (the bundled word list is English).
+  Capitalised names, acronyms, digits, apostrophes and other scripts are left
+  alone by design — a squiggle on a name is worse than no squiggle. Word
+  suggestions in the strip already covered corrections while typing; this closes
+  the squiggle half of the gap. Guarded by `SpellCheckRulesTest` (6) and
+  `SpellCheckerWiringTest` (2).
+
+### Notes
+
+- Test suite: 393 tests (was 385).
+
 ## [2.6.0] - 2026-12-12
 
 ### Added

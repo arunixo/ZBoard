@@ -122,6 +122,22 @@
                 android:name="android.view.im"
                 android:resource="@xml/method" />
         </service>
+
+        <!-- The squiggly underlines: the platform's spell check binds here, checks
+             each word against the keyboard's own dictionary, and never shares the
+             checked text with anything else. -->
+        <service
+            android:name=".spell.ZenithSpellCheckService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_SPELL_CHECKER">
+            <intent-filter>
+                <action android:name="android.service.textservice.SpellCheckerService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.SpellChecker"
+                android:resource="@xml/spellcheck_metadata" />
+        </service>
     </application>
 
 </manifest>

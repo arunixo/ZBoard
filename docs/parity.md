@@ -46,6 +46,7 @@ Statuses: **Implemented** (built and covered by unit tests where testable), **Pa
 | Saved-password chips in the strip (inline autofill) | Implemented | Android 11+: opaque platform views in a row above the keyboard; their contents never enter the process, nothing is stored, and they are wiped the moment the field loses focus (v2.4.0) |
 | Clipboard history panel | Implemented | strip key opens this session's copies, newest first; tap to paste raw, Clear wipes; in-memory only (50 × 4000 chars), destroyed with the service, and incognito/password fields record nothing (v2.5.0) |
 | AI writing tools | Implemented | selection swaps the strip's suggestions for Rewrite / Formal / Casual / Fix grammar; the result lands in the review overlay and Commit replaces the selection. Sent only to the user's own OpenAI-compatible key, gated by Local-Only and incognito, never stored (v2.6.0) |
+| Grammar chips / squiggly underlines | Implemented | strip corrections were already engine-driven (v2.0); v2.7.0 adds the system spell checker service — red underlines + the platform's suggestion popup in any standard text field, driven by the bundled dictionary on device, English-only, names/acronyms/other scripts never flagged, checked text stored nowhere |
 | GIF and sticker search in the keyboard | Implemented | `MediaPanel` + Giphy with the user's own key, lazy grid, debounced search |
 | Rich media insert (`commitContent`) | Partial | GIFs and stickers are inserted as links; inline bitmap insert needs a FileProvider |
 | Clipboard toolbar (cut/copy/paste) | Not in v1.0 | |
@@ -106,7 +107,7 @@ Statuses: **Implemented** (built and covered by unit tests where testable), **Pa
 ## Why some things are missing
 
 v2.0 keeps the keyboard small, private and verifiable: every implemented behaviour is
-exercised by unit tests on the JVM (385 tests at the time of writing), and nothing sends
+exercised by unit tests on the JVM (393 tests at the time of writing), and nothing sends
 content anywhere without an explicit user key and an explicit network purpose. The largest
 remaining gaps — the swipe-from-shift gesture, a floating keyboard and richer inline
 media — are additive features that do not change this
