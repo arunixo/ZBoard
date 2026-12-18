@@ -7,6 +7,174 @@
    "version": 1,
    "sha256": "5cf6b6d32eb5a69763ee257bb0164da3395f3066218c2e973771693442e25dda",
    "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/bn-1.0.0.zip"
+  },
+  {
+   "id": "ar_sa",
+   "name": "Arabic",
+   "nativeName": "العربية",
+   "version": 1,
+   "sha256": "908ede9d2ff6a161f8d9405471d1827b46ad5aea856d443460b80ee6147a5566",
+   "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/ar-1.0.0.zip"
+  },
+  {
+   "id": "cs_cz",
+   "name": "Czech",
+   "nativeName": "Čeština",
+   "version": 1,
+   "sha256": "0be23d98fb3230b04acabd066249def00c180c9e5462ac626035c4444b75e14a",
+   "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/cs-1.0.0.zip"
+  },
+  {
+   "id": "de_de",
+   "name": "German",
+   "nativeName": "Deutsch",
+   "version": 1,
+   "sha256": "1b44d1fda3d5eced1d586156faf97697d8369889d3b52ade3f3bc0f23de101ff",
+   "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/de-1.0.0.zip"
+  },
+  {
+   "id": "el_gr",
+   "name": "Greek",
+   "nativeName": "Ελληνικά",
+   "version": 1,
+   "sha256": "945ccc029f8950dc60f8acf133a9d4a363f82b5cd97684e2b89e6da57716afd7",
+   "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/el-1.0.0.zip"
+  },
+  {
+   "id": "es_es",
+   "name": "Spanish",
+   "nativeName": "Español",
+   "version": 1,
+   "sha256": "e6a8b03a982a81cfb4660162adb277fa2534c1751564b17d2e93c43ed94481d2",
+   "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/es-1.0.0.zip"
+  },
+  {
+   "id": "fa_ir",
+   "name": "Persian",
+   "nativeName": "فارسی",
+   "version": 1,
+   "sha256": "72d590bff516209c6102e0451e5332da9be846ddc5bc6c45750abb729356d33e",
+   "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/fa-1.0.0.zip"
+  },
+  {
+   "id": "fr_fr",
+   "name": "French",
+   "nativeName": "Français",
+   "version": 1,
+   "sha256": "ab35a2d781482a255f399946c8bb21a7b9d635df18d96645bf91f21196264353",
+   "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/fr-1.0.0.zip"
+  },
+  {
+   "id": "he_il",
+   "name": "Hebrew",
+   "nativeName": "עברית",
+   "version": 1,
+   "sha256": "21fdce75880088bdb8b0ff62a6fe65d3543fdeecac139be340aa7633f8992829",
+   "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/he-1.0.0.zip"
+  },
+  {
+   "id": "hi_in",
+   "name": "Hindi",
+   "nativeName": "हिन्दी",
+   "version": 1,
+   "sha256": "e22b012650f5e0c335546fa88e5963591746ffac8889e540b7dcc7d3a215560d",
+   "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/hi-1.0.0.zip"
+  },
+  {
+   "id": "hu_hu",
+   "name": "Hungarian",
+   "nativeName": "Magyar",
+   "version": 1,
+   "sha256": "3da76333c0e6adc5fff3e6d6b81dcc6b28444832c295a03ec7c33a3093e7a1d5",
+   "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/hu-1.0.0.zip"
+  },
+  {
+   "id": "id_id",
+   "name": "Indonesian",
+   "nativeName": "Bahasa Indonesia",
+   "version": 1,
+   "sha256": "ddbbc634672e735593390e7ab891a563058ee90170b170aad40e943a0370964c",
+   "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/id-1.0.0.zip"
+  },
+  {
+   "id": "it_it",
+   "name": "Italian",
+   "nativeName": "Italiano",
+   "version": 1,
+   "sha256": "f8c1db6042f39816503de67cbaf42046a239bc7c736522869b441e44f12e7597",
+   "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/it-1.0.0.zip"
+  },
+  {
+   "id": "nl_nl",
+   "name": "Dutch",
+   "nativeName": "Nederlands",
+   "version": 1,
+   "sha256": "034c31e7563261d00fc1350ad59981ad9e84917389a42c794431c270c10ffe42",
+   "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/nl-1.0.0.zip"
+  },
+  {
+   "id": "pl_pl",
+   "name": "Polish",
+   "nativeName": "Polski",
+   "version": 1,
+   "sha256": "5a7667fe17766bfad80ea13bc71c420a3a1823a41a59c7606120561eff02dc2c",
+   "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/pl-1.0.0.zip"
+  },
+  {
+   "id": "pt_br",
+   "name": "Portuguese",
+   "nativeName": "Português",
+   "version": 1,
+   "sha256": "b972ee3e6cc31b303c77861ede8cab5a7181ef056e49a3267325e5b1e6c57791",
+   "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/pt-1.0.0.zip"
+  },
+  {
+   "id": "ro_ro",
+   "name": "Romanian",
+   "nativeName": "Română",
+   "version": 1,
+   "sha256": "e431af86cc73e3b7e1443116ce586843c7d2ae42997be1886d2cc0f8b88ef422",
+   "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/ro-1.0.0.zip"
+  },
+  {
+   "id": "ru_ru",
+   "name": "Russian",
+   "nativeName": "Русский",
+   "version": 1,
+   "sha256": "82ace62e83b5288ab23ca6758d38b5bb856c1cce544b5ac5466f9b831ddd511e",
+   "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/ru-1.0.0.zip"
+  },
+  {
+   "id": "sv_se",
+   "name": "Swedish",
+   "nativeName": "Svenska",
+   "version": 1,
+   "sha256": "91032a85a396c5f25528cce30aad5cc01d1dc2a014f867918270c6ed48afd5ce",
+   "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/sv-1.0.0.zip"
+  },
+  {
+   "id": "tr_tr",
+   "name": "Turkish",
+   "nativeName": "Türkçe",
+   "version": 1,
+   "sha256": "c7c96c4cef12902e9412570b0cb5079bfbfbda91e4336c39cb120e1812fd217c",
+   "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/tr-1.0.0.zip"
+  },
+  {
+   "id": "uk_ua",
+   "name": "Ukrainian",
+   "nativeName": "Українська",
+   "version": 1,
+   "sha256": "438dadc743a893475e9a3995c10652d2f9aa5e399a0227715e8d6e7e19320b78",
+   "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/uk-1.0.0.zip"
+  },
+  {
+   "id": "vi_vn",
+   "name": "Vietnamese",
+   "nativeName": "Tiếng Việt",
+   "version": 1,
+   "sha256": "0b93db95124ced48fb0243e053773568d37080600cfecd7df5e3d138c6dda95b",
+   "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/vi-1.0.0.zip"
   }
  ]
 }

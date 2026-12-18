@@ -3,6 +3,29 @@
 All notable changes to ZenithBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.10.0] - 2026-12-12
+
+### Added
+
+- **Twenty-plus languages in the store.** The Language Store now offers 22
+  packs — Arabic, Czech, French, German, Greek, Hebrew, Hindi, Hungarian,
+  Indonesian, Italian, Dutch, Persian, Polish, Portuguese, Romanian, Russian,
+  Spanish, Swedish, Turkish, Ukrainian, Vietnamese, plus the existing Bengali.
+  Each pack ships a layout for its script (native arrangements for the
+  non-Latin ones, accents and special letters on long-press for the Latin
+  ones) and a starter dictionary of the language's core everyday words with
+  rank-based frequencies. The packs are built reproducibly by
+  `tools/build_language_packs.py`, which validates every layout and word list
+  against the app's own parser rules before zipping; `LanguagePackRepoTest`
+  (3) re-checks the shipped catalogue in CI — digests match the manifest,
+  every archive extracts through the app's safety rules, every layout and
+  word line parses, and the store really does list twenty-plus languages.
+  Rebuilds of unchanged data are byte-identical, so digests stay stable.
+
+### Notes
+
+- Test suite: 403 tests (was 400).
+
 ## [2.9.0] - 2026-12-12
 
 ### Added
