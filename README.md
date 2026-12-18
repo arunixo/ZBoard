@@ -9,7 +9,7 @@
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Android](https://img.shields.io/badge/Android-API%2035-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com)
-[![Tests](https://img.shields.io/badge/tests-395%20passed-brightgreen?style=flat-square)](#build)
+[![Tests](https://img.shields.io/badge/tests-400%20passed-brightgreen?style=flat-square)](#build)
 
 [Features](#what-it-does) · [Screenshots](#screenshots) · [Privacy](#privacy-model) · [Icon](#icon) · [Limitations](#known-limitations) · [Build](#build) · [License](#license)
 
@@ -39,12 +39,12 @@ Google LLC; this project is not affiliated with Google.*
 
 ## Status
 
-Working prototype, **v2.8.0**.
+Working prototype, **v2.9.0**.
 
 | Check | Result |
 |---|:---:|
 | ktlint + Detekt | ✅ pass |
-| Unit tests | ✅ 395 / 395 |
+| Unit tests | ✅ 400 / 400 |
 | Debug APK · R8 release APKs · AAB | ✅ build |
 | On-device / emulator run | ⏳ pending |
 
@@ -82,6 +82,12 @@ manager (Google Password Manager, Bitwarden, …) has an entry for it, up to thr
 chips appear in their own row above the keyboard on Android 11+. The keyboard only
 displays opaque platform views — it never sees what a chip contains, nothing is stored
 or sent anywhere, and the chips disappear the moment you leave the field.
+
+**Rboard pack import.** Settings › Appearance › *Import Rboard pack…* reads
+the community's `.pack` / `.zip` theme files (verified against a real pack
+from the Rboard repository), maps each theme's palette onto the keyboard, and
+applies the one you pick — previews and Gboard style sheets ignored, nothing
+else in your settings touched.
 
 **Camera OCR.** The camera key in the strip photographs a document or a sign,
 recognizes its text on device (ML Kit's bundled model — nothing is uploaded),

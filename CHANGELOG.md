@@ -3,6 +3,26 @@
 All notable changes to ZenithBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.9.0] - 2026-12-12
+
+### Added
+
+- **Rboard pack import.** Settings › Appearance › *Import Rboard pack…* opens
+  any `.pack` / `.zip` from the community (or a lone theme zip) and turns it
+  into this keyboard's colours: every theme's `metadata.json` identity and
+  `variables.css` palette maps onto the keyboard's slots, dark/light picks the
+  right stock base for anything the file leaves out, packs with several themes
+  ask which one to keep, and saving moves no other setting (the online-store
+  apply path, reused). Preview images and Gboard style sheets are ignored —
+  they describe how Gboard paints, not which colours this keyboard uses.
+  Verified against a real pack from the community repository. Guarded by
+  `RboardPackParserTest` (5): pack and lone-zip inputs, light/dark base with
+  partial palettes, non-zip tolerance, duplicate ids.
+
+### Notes
+
+- Test suite: 400 tests (was 395).
+
 ## [2.8.0] - 2026-12-12
 
 ### Added

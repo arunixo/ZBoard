@@ -1,5 +1,9 @@
 package app.zenithboard.settings.ui
 
+import android.provider.OpenableColumns
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -31,15 +36,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.zenithboard.core.theme.RboardPackParser
+import app.zenithboard.core.theme.ThemeDefinition
 import app.zenithboard.settings.ApiKeyKind
 import app.zenithboard.settings.UserSettings
 import app.zenithboard.settings.VoiceProcessingMode
 import app.zenithboard.settings.themestore.ThemeStoreScreen
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The whole settings surface: privacy, voice processing, appearance, the proxy tunnel and
@@ -150,10 +160,85 @@ private fun AppearanceSection(current: UserSettings, viewModel: SettingsViewMode
     TextButton(onClick = onOpenThemeStore) {
         Text("Explore online themes →")
     }
+    RboardImportRow(viewModel)
     SwitchRow("Dynamic colour", "Take the accent colours from the wallpaper on supported devices.", current.dynamicColor) {
         viewModel.setDynamicColor(it)
     }
     ChoiceRow("Icon pack", SettingsViewModel.ICON_PACK_CHOICES, current.iconPackId, viewModel::setIconPack)
+}
+
+/**
+ * Opens an Rboard / Gboard pack (`.pack`, `.zip`, or a lone theme zip) from any
+ * file manager and turns it into this keyboard's colours. A pack with many
+ * themes asks which one to keep; a pack with one applies it straight away;
+ * anything unreadable says so. Parsing runs off the main thread, and saving an
+ * imported theme moves no other setting.
+ */
+@Composable
+private fun RboardImportRow(viewModel: SettingsViewModel) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var pendingThemes by remember { mutableStateOf<List<ThemeDefinition>?>(null) }
+    val pickPack =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                val themes =
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            val resolver = context.contentResolver
+                            val displayName =
+                                resolver.query(uri, null, null, null, null)?.use { cursor ->
+                                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                                    if (cursor.moveToFirst() && index >= 0) cursor.getString(index) else null
+                                }
+                            val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
+                            bytes?.let { RboardPackParser.parse(it, displayName) } ?: emptyList()
+                        }.getOrDefault(emptyList())
+                    }
+                when {
+                    themes.isEmpty() ->
+                        Toast.makeText(context, "No themes found in that file.", Toast.LENGTH_SHORT).show()
+                    themes.size == 1 -> {
+                        viewModel.applyCustomTheme(themes.single())
+                        Toast.makeText(context, "Imported “${themes.single().name}”.", Toast.LENGTH_SHORT).show()
+                    }
+                    else -> pendingThemes = themes
+                }
+            }
+        }
+    TextButton(onClick = { pickPack.launch(arrayOf("*/*")) }) {
+        Text("Import Rboard pack…")
+    }
+    pendingThemes?.let { themes ->
+        AlertDialog(
+            onDismissRequest = { pendingThemes = null },
+            title = { Text("Choose a theme") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    themes.forEach { theme ->
+                        TextButton(
+                            onClick = {
+                                viewModel.applyCustomTheme(theme)
+                                Toast.makeText(context, "Imported “${theme.name}”.", Toast.LENGTH_SHORT).show()
+                                pendingThemes = null
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(theme.name, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { pendingThemes = null }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
 }
 
 @Composable

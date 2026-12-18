@@ -3,12 +3,14 @@ package app.zenithboard.settings.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.zenithboard.core.layout.OneHandedSide
+import app.zenithboard.core.theme.ThemeDefinition
 import app.zenithboard.core.theme.ThemePresets
 import app.zenithboard.settings.ApiKeyKind
 import app.zenithboard.settings.IconPackIds
 import app.zenithboard.settings.SettingsRepository
 import app.zenithboard.settings.UserSettings
 import app.zenithboard.settings.VoiceProcessingMode
+import app.zenithboard.settings.themestore.ThemeCatalog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +40,17 @@ class SettingsViewModel
         fun setThemePreset(presetId: String) = viewModelScope.launch {
             val current = repository.current()
             repository.setTheme(presetId, current.customThemeJson, current.dynamicColor, current.colorOverrides)
+        }
+
+        /** Applies an imported pack theme exactly like the online store does — no other setting moves. */
+        fun applyCustomTheme(theme: ThemeDefinition) = viewModelScope.launch {
+            val current = repository.current()
+            repository.setTheme(
+                CUSTOM_THEME_ID,
+                ThemeCatalog.write(theme),
+                current.dynamicColor,
+                current.colorOverrides,
+            )
         }
 
         fun setDynamicColor(enabled: Boolean) = viewModelScope.launch {

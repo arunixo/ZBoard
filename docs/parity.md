@@ -48,6 +48,7 @@ Statuses: **Implemented** (built and covered by unit tests where testable), **Pa
 | AI writing tools | Implemented | selection swaps the strip's suggestions for Rewrite / Formal / Casual / Fix grammar; the result lands in the review overlay and Commit replaces the selection. Sent only to the user's own OpenAI-compatible key, gated by Local-Only and incognito, never stored (v2.6.0) |
 | Grammar chips / squiggly underlines | Implemented | strip corrections were already engine-driven (v2.0); v2.7.0 adds the system spell checker service — red underlines + the platform's suggestion popup in any standard text field, driven by the bundled dictionary on device, English-only, names/acronyms/other scripts never flagged, checked text stored nowhere |
 | Camera OCR | Implemented | strip camera key → system camera (no permission) → ML Kit bundled Latin-script recognition **on device** → review overlay → insert. Photo deleted after reading; Bengali script pending its own engine (v2.8.0) |
+| Rboard import | Implemented | Settings › Appearance → any community `.pack`/`.zip`/lone theme zip → palette mapped onto the keyboard's slots (dark/light stock base fills the gaps), multi-theme packs ask which to keep, applied through the store's save path so no other setting moves (v2.9.0) |
 | GIF and sticker search in the keyboard | Implemented | `MediaPanel` + Giphy with the user's own key, lazy grid, debounced search |
 | Rich media insert (`commitContent`) | Partial | GIFs and stickers are inserted as links; inline bitmap insert needs a FileProvider |
 | Clipboard toolbar (cut/copy/paste) | Not in v1.0 | |
@@ -108,7 +109,7 @@ Statuses: **Implemented** (built and covered by unit tests where testable), **Pa
 ## Why some things are missing
 
 v2.0 keeps the keyboard small, private and verifiable: every implemented behaviour is
-exercised by unit tests on the JVM (395 tests at the time of writing), and nothing sends
+exercised by unit tests on the JVM (400 tests at the time of writing), and nothing sends
 content anywhere without an explicit user key and an explicit network purpose. The largest
 remaining gaps — the swipe-from-shift gesture, a floating keyboard and richer inline
 media — are additive features that do not change this
