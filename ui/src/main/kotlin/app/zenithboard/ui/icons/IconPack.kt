@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import app.zenithboard.settings.IconPackIds
 
 /** Glyphs drawn on keys and in the tool strip. */
-enum class KeyboardIcon { SHIFT, SHIFT_ON, BACKSPACE, ENTER, MICROPHONE, EMOJI, GIF, CLIPBOARD, SETTINGS, LANGUAGE }
+enum class KeyboardIcon { SHIFT, SHIFT_ON, BACKSPACE, ENTER, MICROPHONE, EMOJI, GIF, CLIPBOARD, CAMERA, SETTINGS, LANGUAGE }
 
 /**
  * A set of key glyphs. Everything is drawn with vector primitives inside a 24x24 box, so a
@@ -66,6 +66,7 @@ abstract class GeometricIconPack(override val id: String, private val filled: Bo
                 KeyboardIcon.EMOJI -> emoji(tint)
                 KeyboardIcon.GIF -> gif(tint)
                 KeyboardIcon.CLIPBOARD -> clipboard(tint)
+                KeyboardIcon.CAMERA -> camera(tint)
                 KeyboardIcon.SETTINGS -> settings(tint)
                 KeyboardIcon.LANGUAGE -> language(tint)
             }
@@ -186,6 +187,25 @@ abstract class GeometricIconPack(override val id: String, private val filled: Bo
         )
         drawLine(tint, Offset(7.5f, 12f), Offset(16.5f, 12f), strokeWidth = thin())
         drawLine(tint, Offset(7.5f, 16f), Offset(13.5f, 16f), strokeWidth = thin())
+    }
+
+    private fun DrawScope.camera(tint: Color) {
+        // The body, the viewfinder bump on top, and the lens in the middle.
+        drawRoundRect(
+            tint,
+            topLeft = Offset(2.5f, 6.5f),
+            size = Size(19f, 13.5f),
+            cornerRadius = CornerRadius(2.5f, 2.5f),
+            style = stroke(),
+        )
+        drawRoundRect(
+            tint,
+            topLeft = Offset(8f, 4f),
+            size = Size(6.5f, 3f),
+            cornerRadius = CornerRadius(1.2f, 1.2f),
+            style = stroke(),
+        )
+        drawCircle(tint, radius = 3.4f, center = Offset(12f, 13.4f), style = stroke())
     }
 
     private fun DrawScope.settings(tint: Color) {

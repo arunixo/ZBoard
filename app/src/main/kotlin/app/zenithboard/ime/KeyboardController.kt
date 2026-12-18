@@ -112,6 +112,9 @@ class KeyboardController(
     /** Runs an AI writing tool over the current selection; set by the input method. */
     var onAiWriting: ((AiWritingAction) -> Unit)? = null
 
+    /** Launches the camera OCR flow; set by the input method. */
+    var onCameraOcr: (() -> Unit)? = null
+
     /**
      * Applies the layout-affecting settings; safe to call whenever settings change. The
      * Hacker Mode controller decides the mode; the controller only carries it onto the
@@ -145,6 +148,7 @@ class KeyboardController(
                 paletteOpen = false,
                 pendingTranslation = null,
                 pendingWriting = null,
+                pendingScan = null,
                 aiActions = emptyList(),
                 voiceListening = false,
                 ctrlArmed = false,
@@ -161,6 +165,11 @@ class KeyboardController(
     /** Offers an AI writing result to the overlay (or clears it). */
     fun setPendingWriting(result: TranslationResult?) {
         _state.update { if (it.pendingWriting == result) it else it.copy(pendingWriting = result) }
+    }
+
+    /** Offers recognized photo text to the overlay (or clears it). */
+    fun setPendingScan(result: TranslationResult?) {
+        _state.update { if (it.pendingScan == result) it else it.copy(pendingScan = result) }
     }
 
     /**
@@ -183,7 +192,7 @@ class KeyboardController(
             // whole point is to swap the selected text, never to insert beside it.
             editor.commit(edited)
         }
-        _state.update { it.copy(pendingWriting = null) }
+        _state.update { it.copy(pendingWriting = null, pendingScan = null) }
     }
 
     /** Prepares the controller for a new field. [context] comes from the editor's flags. */
@@ -211,6 +220,7 @@ class KeyboardController(
         onCommand = null
         onOneHandedChange = null
         onAiWriting = null
+        onCameraOcr = null
         ctrlArmed = false
         altArmed = false
         _state.value = KeyboardUiState(hackerMode = developerMode, oneHanded = oneHandedSide, hapticsEnabled = hapticsEnabled)
@@ -272,15 +282,17 @@ class KeyboardController(
             }
 
             is KeyboardAction.ResolveTranslation -> resolveTranslation(action.accepted, action.edited)
-            is KeyboardAction.RunAiWriting, is KeyboardAction.ResolveWriting -> handleAiAction(action)
+            is KeyboardAction.RunAiWriting, is KeyboardAction.ResolveWriting, KeyboardAction.CameraOcr ->
+                handleToolAction(action)
         }
     }
 
     /**
-     * The AI writing actions: their own little state machine (one overlay at a
-     * time), kept out of [handle]'s big `when` so its complexity stays readable.
+     * The strip's tool actions (AI writing, camera OCR): their own little state
+     * machine (one overlay at a time), kept out of [handle]'s big `when` so its
+     * complexity stays readable.
      */
-    private fun handleAiAction(action: KeyboardAction) {
+    private fun handleToolAction(action: KeyboardAction) {
         when (action) {
             is KeyboardAction.RunAiWriting ->
                 // One overlay at a time: a second tap waits until the first result lands.
@@ -289,6 +301,11 @@ class KeyboardController(
                 }
 
             is KeyboardAction.ResolveWriting -> resolveWriting(action.accepted, action.edited)
+            KeyboardAction.CameraOcr ->
+                if (state.value.pendingWriting == null && state.value.pendingTranslation == null && state.value.pendingScan == null) {
+                    onCameraOcr?.invoke()
+                }
+
             else -> Unit
         }
     }

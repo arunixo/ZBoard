@@ -3,8 +3,11 @@ package app.zenithboard.ime
 import android.app.WallpaperManager
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.util.Size
 import android.view.KeyEvent
 import android.view.View
@@ -78,14 +81,21 @@ import app.zenithboard.voice.VoiceState
 import app.zenithboard.voice.VoiceTranslationCoordinator
 import app.zenithboard.voice.VoiceTranslationPipeline
 import app.zenithboard.voice.failureMessage
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.TextRecognizer
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
+import kotlin.coroutines.resume
 
 /** The accent colour the system derived from the user's wallpaper, or null when it will not say. */
 internal object WallpaperAccent {
@@ -199,6 +209,10 @@ class ZenithImeService : ZenithCoreService() {
     private val clipboardPanelEntries = mutableStateOf<List<String>>(emptyList())
     private var clipboardManager: ClipboardManager? = null
     private var clipListener: ClipboardManager.OnPrimaryClipChangedListener? = null
+
+    // --- Camera OCR (v2.8.0): one photo at a time, recognized on device, deleted after. ---
+    private var pendingOcrImage: File? = null
+    private val ocrRecognizer: TextRecognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
     /** The latest settings snapshot, kept so voice routing never blocks on a collect. */
     private var latestSettings by mutableStateOf(UserSettings())
@@ -393,6 +407,7 @@ class ZenithImeService : ZenithCoreService() {
                     created.onCommand = { id, argument -> runCommand(id, argument) }
                     created.onOneHandedChange = { side -> applicationScope.launch { settings.setOneHanded(side) } }
                     created.onAiWriting = { action -> runAiWriting(action) }
+                    created.onCameraOcr = { runCameraOcr() }
                 }
             }.getOrElse {
                 PrivacyGuard.logThrowable(TAG, "controller creation failed; rebuilding", it)
@@ -400,9 +415,19 @@ class ZenithImeService : ZenithCoreService() {
                     created.onVoiceToggle = { toggleVoice() }
                     created.onCommand = { id, argument -> runCommand(id, argument) }
                     created.onAiWriting = { action -> runAiWriting(action) }
+                    created.onCameraOcr = { runCameraOcr() }
                 }
             }
         registerClipboardListener()
+    }
+
+    /** Every keyboard show is a chance to land a photo taken since the last one. */
+    override fun onStartInputView(
+        info: EditorInfo?,
+        restarting: Boolean,
+    ) {
+        super.onStartInputView(info, restarting)
+        processPendingOcr()
     }
 
     /** Selection changes drive the strip: with text selected the writing tools appear. */
@@ -434,6 +459,8 @@ class ZenithImeService : ZenithCoreService() {
         unregisterClipboardListener()
         clipboardHistory.clear()
         clipboardPanelEntries.value = emptyList()
+        pendingOcrImage?.delete()
+        pendingOcrImage = null
         inlineInflateExecutor?.shutdown()
         inlineInflateExecutor = null
         optimizer.stopFrameWatch()
@@ -483,6 +510,7 @@ class ZenithImeService : ZenithCoreService() {
                     created.onVoiceToggle = { toggleVoice() }
                     created.onCommand = { id, argument -> runCommand(id, argument) }
                     created.onAiWriting = { action -> runAiWriting(action) }
+                    created.onCameraOcr = { runCameraOcr() }
                 }
         }
     }
@@ -577,21 +605,89 @@ class ZenithImeService : ZenithCoreService() {
                     target.setPendingWriting(TranslationResult(text, outcome.text, "", "", usedLocal = false))
 
                 ApiWritingEngine.Outcome.NoKey ->
-                    aiWritingToast("Add an OpenAI key in ZenithBoard settings to use AI writing tools.")
+                    imeToast("Add an OpenAI key in ZenithBoard settings to use AI writing tools.")
 
                 ApiWritingEngine.Outcome.Blocked ->
-                    aiWritingToast("AI writing is off in Local-Only mode or this incognito field.")
+                    imeToast("AI writing is off in Local-Only mode or this incognito field.")
 
                 ApiWritingEngine.Outcome.Failed ->
-                    aiWritingToast("AI writing could not reach the service.")
+                    imeToast("AI writing could not reach the service.")
             }
         }
     }
 
     /** A message the user sees instead of a silent no-op; toasts must be raised on the main thread. */
-    private fun aiWritingToast(message: String) {
+    private fun imeToast(message: String) {
         mainExecutor.execute { Toast.makeText(this@ZenithImeService, message, Toast.LENGTH_SHORT).show() }
     }
+
+    /**
+     * Photograph something: the system camera writes the full-resolution shot into
+     * our cache through a FileProvider URI (no camera permission needed — the
+     * camera app does the capturing), and the text is offered for insertion when
+     * the keyboard comes back up. The photo is recognized on device and deleted
+     * right after; nothing about it is stored or sent.
+     */
+    private fun runCameraOcr() {
+        val directory = File(cacheDir, "ocr").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        val image = File(directory, "capture.jpg")
+        val uri = FileProvider.getUriForFile(this, "$packageName.ocrprovider", image)
+        val capture =
+            Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                .putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        runCatching { startActivity(capture) }
+            .onSuccess { pendingOcrImage = image }
+            .onFailure {
+                pendingOcrImage = null
+                imeToast("No camera app is available to take the photo.")
+            }
+    }
+
+    /** Turns a finished capture into the overlay; runs every time the keyboard comes up. */
+    private fun processPendingOcr() {
+        val image = pendingOcrImage ?: return
+        pendingOcrImage = null
+        if (!image.exists()) return // the camera never wrote it — the user backed out
+        val target = controller ?: return
+        applicationScope.launch {
+            val text =
+                runCatching { recognizeText(image) }.getOrElse { failure ->
+                    PrivacyGuard.logThrowable(TAG, "ocr failed", failure)
+                    ""
+                }
+            image.delete()
+            if (text.isBlank()) {
+                imeToast("No text was found in the photo.")
+                return@launch
+            }
+            target.setPendingScan(TranslationResult("", text, "", "", usedLocal = false))
+        }
+    }
+
+    /** Recognizes the photo's text on device (Latin scripts; ML Kit has no Bengali model). */
+    private suspend fun recognizeText(image: File): String {
+        val input = InputImage.fromFilePath(this, Uri.fromFile(image))
+        return awaitRecognize(ocrRecognizer, input)
+            .lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .joinToString("\n")
+    }
+
+    private suspend fun awaitRecognize(
+        recognizer: TextRecognizer,
+        image: InputImage,
+    ): String =
+        suspendCancellableCoroutine { continuation ->
+            recognizer
+                .process(image)
+                .addOnSuccessListener { result -> continuation.resume(result.text.orEmpty()) }
+                .addOnFailureListener { continuation.resume("") }
+        }
 
     @Composable
     private fun KeyboardContent() {

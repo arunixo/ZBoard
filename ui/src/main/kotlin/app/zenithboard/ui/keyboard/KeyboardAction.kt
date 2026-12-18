@@ -105,6 +105,9 @@ sealed interface KeyboardAction {
         val accepted: Boolean,
         val edited: String,
     ) : KeyboardAction
+
+    /** Photograph something and offer its text for insertion (camera OCR). */
+    data object CameraOcr : KeyboardAction
 }
 
 /** The panels that replace the keys while they are open. */
@@ -143,6 +146,8 @@ data class KeyboardUiState(
     val aiActions: List<AiWritingAction> = emptyList(),
     /** An AI writing result awaiting accept/edit; null when no request is pending. */
     val pendingWriting: TranslationResult? = null,
+    /** Recognized photo text awaiting accept/edit; null when no scan is pending. */
+    val pendingScan: TranslationResult? = null,
     /** Whether key presses tick the vibration motor (the user's setting, per session). */
     val hapticsEnabled: Boolean = true,
 )

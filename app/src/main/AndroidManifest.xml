@@ -138,6 +138,17 @@
                 android:name="android.view.SpellChecker"
                 android:resource="@xml/spellcheck_metadata" />
         </service>
+
+        <!-- Hands the system camera a private file to write the OCR photo into. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.ocrprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/ocr_paths" />
+        </provider>
     </application>
 
 </manifest>

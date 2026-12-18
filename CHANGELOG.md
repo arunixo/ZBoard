@@ -3,6 +3,26 @@
 All notable changes to ZenithBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.8.0] - 2026-12-12
+
+### Added
+
+- **Camera OCR.** A camera key in the strip opens the system camera (no
+  permission needed — the camera app does the capturing, into a private
+  FileProvider file); when the keyboard comes back up the photo is recognized
+  **on device** with ML Kit's bundled Latin-script model, the recognized text
+  lands in the review overlay, and Commit inserts it (or replaces the selection).
+  The photo is deleted right after recognition, the capture directory is wiped
+  on every new shot and on teardown, and nothing about the image or its text
+  leaves the phone. Empty photos say so instead of failing silently. Known
+  limit, stated honestly: ML Kit ships no Bengali script model — Bengali photo
+  OCR is queued as a separate engine (Tesseract). Guarded by
+  `CameraOcrWiringTest` (2).
+
+### Notes
+
+- Test suite: 395 tests (was 393).
+
 ## [2.7.0] - 2026-12-12
 
 ### Added

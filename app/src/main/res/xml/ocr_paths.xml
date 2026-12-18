@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Where the system camera may write a photo for on-device text recognition. -->
+<paths>
+    <cache-path
+        name="ocr"
+        path="ocr/" />
+</paths>

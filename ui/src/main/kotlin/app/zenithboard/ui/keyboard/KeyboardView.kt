@@ -124,6 +124,7 @@ fun KeyboardView(
         val panel = state.openPanel
         val pending = state.pendingTranslation
         val writing = state.pendingWriting
+        val scan = state.pendingScan
         when {
             state.paletteOpen ->
                 CommandPalette(
@@ -140,6 +141,17 @@ fun KeyboardView(
                     originalLabel = "Text: ",
                     engineLine = "AI writing",
                     editPlaceholder = "Rewritten text",
+                )
+
+            scan != null ->
+                TranslationOverlay(
+                    colors = colors,
+                    pending = scan,
+                    onResolve = { accepted, edited -> onAction(KeyboardAction.ResolveWriting(accepted, edited)) },
+                    originalLabel = "Scanned photo",
+                    engineLine = null,
+                    editPlaceholder = "Recognized text",
+                    showSwap = false,
                 )
 
             pending != null ->
@@ -224,6 +236,9 @@ private fun ToolStrip(colors: KeyboardColors, iconPack: IconPack, state: Keyboar
         }
         ToolKey(KeyboardIcon.CLIPBOARD, if (state.openPanel == MediaKind.CLIPBOARD) colors.accent else colors.stripText, iconPack) {
             onAction(togglePanel(MediaKind.CLIPBOARD, state.openPanel))
+        }
+        ToolKey(KeyboardIcon.CAMERA, colors.stripText, iconPack) {
+            onAction(KeyboardAction.CameraOcr)
         }
         Box(Modifier.width(1.dp).height(22.dp).background(colors.divider.toColor()))
         // Context reactions replace the word suggestions while the text calls for them.

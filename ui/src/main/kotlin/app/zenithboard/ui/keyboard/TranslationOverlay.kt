@@ -43,6 +43,8 @@ fun TranslationOverlay(
             " ${pending.sourceLanguage} > ${pending.targetLanguage}",
     /** Placeholder of the editable result field. */
     editPlaceholder: String = "Translation",
+    /** A writing tool can Swap back to the original text; a photo scan has nothing to swap to. */
+    showSwap: Boolean = true,
 ) {
     var edited by remember(pending) { mutableStateOf(pending.translated) }
     Column(
@@ -73,7 +75,9 @@ fun TranslationOverlay(
             placeholder = { Text(editPlaceholder, color = colors.panelText.toColor()) },
         )
         Row {
-            TextButton(onClick = { edited = pending.original }) { Text("Swap") }
+            if (showSwap) {
+                TextButton(onClick = { edited = pending.original }) { Text("Swap") }
+            }
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { onResolve(false, "") }) { Text("Discard") }
             TextButton(onClick = { onResolve(true, edited) }) { Text("Commit") }

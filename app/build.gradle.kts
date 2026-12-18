@@ -30,8 +30,8 @@ android {
         applicationId = "app.zenithboard"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "2.7.0"
+        versionCode = 13
+        versionName = "2.8.0"
     }
 
     signingConfigs {
@@ -107,6 +107,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.coil.compose)
+    implementation(libs.mlkit.text.recognition)
     implementation(libs.androidx.work.runtime)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
