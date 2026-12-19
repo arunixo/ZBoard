@@ -96,11 +96,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refresh() {
+        // The enabled list holds input-method *service* components; comparing this
+        // activity's own name against it never matched, so setup step 1 stayed
+        // unchecked even with the keyboard enabled — and the picker check was wrong
+        // the same way. Compare against the IME service instead.
+        val ime = ComponentName(this, ZenithImeService::class.java)
         val enabledMethods =
             Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_INPUT_METHODS)
-                .orEmpty().split(':')
-        enabled = componentName in enabledMethods
-        selected = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD) == componentName
+                .orEmpty().split(':').filter { it.isNotEmpty() }
+        enabled = enabledMethods.any { ComponentName.unflattenFromString(it) == ime }
+        selected = ComponentName.unflattenFromString(
+            Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD).orEmpty(),
+        ) == ime
         microphoneGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
     }

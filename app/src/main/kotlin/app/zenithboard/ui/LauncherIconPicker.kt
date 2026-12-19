@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import app.zenithboard.R
+import app.zenithboard.settings.LauncherIconVisibility
 
 /**
  * Switches the launcher icon by enabling one [android.app.activity-alias] and disabling
@@ -37,6 +38,12 @@ object LauncherIconPicker {
         context: Context,
         targetAlias: String,
     ) {
+        // Hidden by "Show in app list": keep every alias off, remember the choice
+        // so showing the icon again restores it.
+        if (!LauncherIconVisibility.isVisible(context)) {
+            LauncherIconVisibility.rememberAlias(context, targetAlias)
+            return
+        }
         val current = current(context)
         if (targetAlias == current) return
         val pm = context.packageManager

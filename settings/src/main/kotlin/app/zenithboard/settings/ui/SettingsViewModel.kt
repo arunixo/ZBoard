@@ -71,6 +71,10 @@ class SettingsViewModel
         fun setDeveloperMode(enabled: Boolean) = viewModelScope.launch { repository.setDeveloperMode(enabled) }
         fun setHapticsEnabled(enabled: Boolean) = viewModelScope.launch { repository.setHapticsEnabled(enabled) }
 
+        fun setLauncherIconVisible(visible: Boolean) = viewModelScope.launch {
+            repository.setLauncherIconVisible(visible)
+        }
+
         fun setOneHanded(side: OneHandedSide) = viewModelScope.launch { repository.setOneHanded(side) }
 
         fun setTranslationEnabled(enabled: Boolean) = viewModelScope.launch { repository.setTranslationEnabled(enabled) }

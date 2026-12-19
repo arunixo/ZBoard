@@ -30,4 +30,26 @@
     <string name="setup_migration_dictionary">Import personal dictionary</string>
     <string name="setup_migration_table_title">Where familiar behaviours live</string>
     <string name="setup_icon_title">Launcher icon</string>
+    <string name="subtype_ar_sa">العربية</string>
+    <string name="subtype_bn_bd">বাংলা</string>
+    <string name="subtype_cs_cz">Čeština</string>
+    <string name="subtype_de_de">Deutsch</string>
+    <string name="subtype_el_gr">Ελληνικά</string>
+    <string name="subtype_es_es">Español</string>
+    <string name="subtype_fa_ir">فارسی</string>
+    <string name="subtype_fr_fr">Français</string>
+    <string name="subtype_he_il">עברית</string>
+    <string name="subtype_hi_in">हिन्दी</string>
+    <string name="subtype_hu_hu">Magyar</string>
+    <string name="subtype_id_id">Bahasa Indonesia</string>
+    <string name="subtype_it_it">Italiano</string>
+    <string name="subtype_nl_nl">Nederlands</string>
+    <string name="subtype_pl_pl">Polski</string>
+    <string name="subtype_pt_br">Português (Brasil)</string>
+    <string name="subtype_ro_ro">Română</string>
+    <string name="subtype_ru_ru">Русский</string>
+    <string name="subtype_sv_se">Svenska</string>
+    <string name="subtype_tr_tr">Türkçe</string>
+    <string name="subtype_uk_ua">Українська</string>
+    <string name="subtype_vi_vn">Tiếng Việt</string>
 </resources>

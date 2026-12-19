@@ -1,5 +1,6 @@
 package app.zenithboard.settings.ui
 
+import android.content.Intent
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -44,6 +45,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.zenithboard.core.theme.RboardPackParser
 import app.zenithboard.core.theme.ThemeDefinition
 import app.zenithboard.settings.ApiKeyKind
+import app.zenithboard.settings.LauncherIconVisibility
 import app.zenithboard.settings.UserSettings
 import app.zenithboard.settings.VoiceProcessingMode
 import app.zenithboard.settings.themestore.ThemeStoreScreen
@@ -52,9 +54,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * The whole settings surface: privacy, voice processing, appearance, the proxy tunnel and
- * API keys. Every control maps to exactly one repository setter, so nothing here can
- * bypass the policy that reads those settings back.
+ * The whole settings surface, arranged in Gboard's order: languages, preferences,
+ * voice, translation, emoji & GIFs, theme, privacy, advanced. Every control maps
+ * to exactly one repository setter, so nothing here can bypass the policy that
+ * reads those settings back.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,6 +65,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     val settings by viewModel.settings.collectAsState()
     var showThemeStore by remember { mutableStateOf(false) }
     val current = settings ?: return
+    val context = LocalContext.current
 
     if (showThemeStore) {
         ThemeStoreScreen(onClose = { showThemeStore = false })
@@ -84,20 +88,45 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SectionTitle("Privacy")
-            SwitchRow("Local-Only mode", "No network for any feature; everything stays on this device.", current.localOnly) {
-                viewModel.setLocalOnly(it)
-            }
-            SwitchRow(
-                "Cloud voice in incognito fields",
-                "Lets a cloud recognizer hear dictation typed into private fields. " +
-                    "Off: incognito fields use the on-device recognizer only.",
-                current.cloudInIncognito,
+            // Gboard's order: languages, preferences, voice, emoji & GIFs,
+            // theme, privacy, advanced.
+            SectionTitle("Languages")
+            TextButton(
+                onClick = {
+                    runCatching {
+                        context.startActivity(
+                            Intent().setClassName(
+                                context.packageName,
+                                "app.zenithboard.languages.LanguagesActivity",
+                            ),
+                        )
+                    }
+                },
             ) {
-                viewModel.setCloudInIncognito(it)
+                Text("Manage languages →")
             }
 
-            SectionTitle("Voice processing")
+            SectionTitle("Preferences")
+            ChoiceRow("One-handed", SettingsViewModel.ONE_HANDED_CHOICES, current.oneHanded) {
+                viewModel.setOneHanded(it)
+            }
+            SwitchRow(
+                "Key vibration",
+                "A light tick on every key touch, following the system's keyboard-tap strength.",
+                current.hapticsEnabled,
+            ) {
+                viewModel.setHapticsEnabled(it)
+            }
+            SwitchRow(
+                "Show in app list",
+                "Hide the launcher icon. The keyboard keeps working; switch this back on to bring the icon back.",
+                current.launcherIconVisible,
+            ) {
+                LauncherIconVisibility.setVisible(context, it)
+                viewModel.setLauncherIconVisible(it)
+            }
+
+            SectionTitle("Voice typing")
             ChoiceRow(
                 label = "Where speech is recognised",
                 choices = listOf(
@@ -122,12 +151,28 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
                 viewModel.setTranslationTargetLanguage(it)
             }
 
-            SectionTitle("Layout")
-            ChoiceRow("One-handed", SettingsViewModel.ONE_HANDED_CHOICES, current.oneHanded) {
-                viewModel.setOneHanded(it)
+            SectionTitle("Emojis, stickers & GIFs")
+            KeyField("GIF search key", current.gifApiKey, ApiKeyKind.GIF, viewModel)
+
+            AppearanceSection(current, viewModel) { showThemeStore = true }
+
+            SectionTitle("Privacy")
+            SwitchRow("Local-Only mode", "No network for any feature; everything stays on this device.", current.localOnly) {
+                viewModel.setLocalOnly(it)
+            }
+            SwitchRow(
+                "Cloud voice in incognito fields",
+                "Lets a cloud recognizer hear dictation typed into private fields. " +
+                    "Off: incognito fields use the on-device recognizer only.",
+                current.cloudInIncognito,
+            ) {
+                viewModel.setCloudInIncognito(it)
             }
 
-            SectionTitle("Developer")
+            SectionTitle("Advanced")
+            ProxyField(current.proxyUrl.orEmpty()) { viewModel.setProxyUrl(it) }
+            KeyField("Voice transcription key", current.voiceApiKey, ApiKeyKind.VOICE, viewModel)
+            KeyField("OpenAI key (translation + AI writing)", current.translationApiKey, ApiKeyKind.TRANSLATION, viewModel)
             SwitchRow(
                 "Hacker mode",
                 "A function-key row with sticky Ctrl/Alt, a command palette (/date, /copy, …) " +
@@ -136,18 +181,6 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             ) {
                 viewModel.setDeveloperMode(it)
             }
-
-            FeedbackSection(current, viewModel)
-
-            AppearanceSection(current, viewModel) { showThemeStore = true }
-
-            SectionTitle("Proxy tunnel")
-            ProxyField(current.proxyUrl.orEmpty()) { viewModel.setProxyUrl(it) }
-
-            SectionTitle("API keys")
-            KeyField("Voice transcription key", current.voiceApiKey, ApiKeyKind.VOICE, viewModel)
-            KeyField("OpenAI key (translation + AI writing)", current.translationApiKey, ApiKeyKind.TRANSLATION, viewModel)
-            KeyField("GIF search key", current.gifApiKey, ApiKeyKind.GIF, viewModel)
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -155,7 +188,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
 
 @Composable
 private fun AppearanceSection(current: UserSettings, viewModel: SettingsViewModel, onOpenThemeStore: () -> Unit) {
-    SectionTitle("Appearance")
+    SectionTitle("Theme")
     ChoiceRow("Theme", SettingsViewModel.THEME_CHOICES, current.themePresetId, viewModel::setThemePreset)
     TextButton(onClick = onOpenThemeStore) {
         Text("Explore online themes →")
@@ -238,21 +271,6 @@ private fun RboardImportRow(viewModel: SettingsViewModel) {
                 }
             },
         )
-    }
-}
-
-@Composable
-private fun FeedbackSection(
-    current: UserSettings,
-    viewModel: SettingsViewModel,
-) {
-    SectionTitle("Feedback")
-    SwitchRow(
-        "Key vibration",
-        "A light tick on every key touch, following the system's keyboard-tap strength.",
-        current.hapticsEnabled,
-    ) {
-        viewModel.setHapticsEnabled(it)
     }
 }
 

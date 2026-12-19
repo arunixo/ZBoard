@@ -3,6 +3,44 @@
 All notable changes to ZenithBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.11.0] - 2026-12-12
+
+### Fixed
+
+- **Setup step 1 could never show as done.** The activity compared its own
+  component name against `Settings.Secure.ENABLED_INPUT_METHODS`, which always
+  lists the IME *service* (`ZenithImeService`), so "Step 1 — Add ZenithBoard"
+  stayed unchecked no matter how often the keyboard was enabled. It now
+  compares the service component, so the step ticks on the first enable — the
+  real cause of "keyboard doesn't turn on" reported on Redmi devices.
+- All 23 supported locales are now declared as subtypes in `method.xml` (it
+  listed only `en_US`), so system language switching and every pack's native
+  name resolve correctly.
+
+### Changed
+
+- **Settings reordered to Gboard's layout**: Languages (with a "Manage
+  languages" entry point that opens the pack store), Preferences
+  (One-handed, Key vibration, Show in app list), Voice typing, Translation,
+  Emojis/stickers & GIFs, Theme, Privacy, Advanced (proxy, keys, hacker mode).
+
+### Added
+
+- **Show in app list** (Preferences): hides the launcher icon while the
+  keyboard keeps working — Gboard's "App icon" switch. Picking an icon while
+  hidden remembers the choice; switching back on restores it.
+
+## [2.10.1] - 2026-12-12
+
+### Fixed
+
+- Language-pack quality pass across all 22 packs: no long-press neighbour key
+  lands on a different script (Arabic, Azerbaijani, Bosnian, Czech, French,
+  German, Greek, Hebrew, Hindi, Hungarian, Italian, Polish, Portuguese,
+  Romanian, Russian, Spanish, Swedish, Turkish, Ukrainian, Vietnamese), the
+  Indonesian keymap's duplicated `dunia` entry, and Bengali packs rebuilt so
+  the shipped archive matches the fix.
+
 ## [2.10.0] - 2026-12-12
 
 ### Added

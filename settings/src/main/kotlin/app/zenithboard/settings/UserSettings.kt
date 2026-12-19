@@ -44,6 +44,8 @@ data class UserSettings(
     val packageProfiles: Map<String, String> = emptyMap(),
     /** Ticks the vibration motor on key touch-down; the system keyboard-tap feedback. */
     val hapticsEnabled: Boolean = true,
+    /** Whether the launcher icon shows in the app list (Gboard's "Show in app list"). */
+    val launcherIconVisible: Boolean = true,
 ) {
     val isProxyConfigured: Boolean
         get() = !proxyUrl.isNullOrBlank()

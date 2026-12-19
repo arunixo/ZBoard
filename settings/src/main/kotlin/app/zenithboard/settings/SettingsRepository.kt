@@ -97,6 +97,10 @@ class SettingsRepository
             store.edit { it[Keys.HAPTICS] = enabled }
         }
 
+        suspend fun setLauncherIconVisible(visible: Boolean) {
+            store.edit { it[Keys.LAUNCHER_ICON_VISIBLE] = visible }
+        }
+
         suspend fun setTranslationEnabled(enabled: Boolean) {
             store.edit { it[Keys.TRANSLATION_ENABLED] = enabled }
         }
@@ -147,6 +151,7 @@ class SettingsRepository
                 oneHanded = runCatching { OneHandedSide.valueOf(this[Keys.ONE_HANDED] ?: "") }
                     .getOrDefault(OneHandedSide.NONE),
                 hapticsEnabled = this[Keys.HAPTICS] ?: true,
+                launcherIconVisible = this[Keys.LAUNCHER_ICON_VISIBLE] ?: true,
                 translationEnabled = this[Keys.TRANSLATION_ENABLED] ?: false,
                 translationTargetLanguage = this[Keys.TRANSLATION_TARGET] ?: "en",
                 activeLanguagePackId = this[Keys.ACTIVE_PACK] ?: "en_US",
@@ -207,6 +212,7 @@ class SettingsRepository
             val PACK_CDN = stringPreferencesKey("language_pack_cdn")
             val PACKAGE_PROFILES = stringPreferencesKey("package_profiles")
             val HAPTICS = booleanPreferencesKey("haptics_enabled")
+            val LAUNCHER_ICON_VISIBLE = booleanPreferencesKey("launcher_icon_visible")
         }
     }
 
