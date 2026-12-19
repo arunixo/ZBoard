@@ -8,6 +8,8 @@ Every pack is validated against the same rules the app enforces:
     with '#', no whitespace inside the word.
   - PackArchive: only plain root names (dict.txt, layout.json), entry count
     and sizes within the app's caps.
+  - Coverage: every letter of every starter word must be reachable from the
+    layout (a key, its long-press menu, or the bottom row).
 
 Zips are written deterministically (fixed timestamps) so a rebuild of
 unchanged data produces byte-identical files and therefore stable SHA-256s.

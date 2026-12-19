@@ -13,7 +13,7 @@
    "name": "Arabic",
    "nativeName": "العربية",
    "version": 1,
-   "sha256": "908ede9d2ff6a161f8d9405471d1827b46ad5aea856d443460b80ee6147a5566",
+   "sha256": "251302ae40059e39a1702a6e163c8b1443e2ba7ca5d05978407868c4c89391a5",
    "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/ar-1.0.0.zip"
   },
   {
@@ -21,7 +21,7 @@
    "name": "Czech",
    "nativeName": "Čeština",
    "version": 1,
-   "sha256": "0be23d98fb3230b04acabd066249def00c180c9e5462ac626035c4444b75e14a",
+   "sha256": "947fff6f16f3a324cef462822de49a624c68f1a281561827744b6bcd78adefad",
    "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/cs-1.0.0.zip"
   },
   {
@@ -37,7 +37,7 @@
    "name": "Greek",
    "nativeName": "Ελληνικά",
    "version": 1,
-   "sha256": "945ccc029f8950dc60f8acf133a9d4a363f82b5cd97684e2b89e6da57716afd7",
+   "sha256": "a069ca6e974087a8bc8d6e2cad64e79631545808c93d78b3b57a856b0cfb0886",
    "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/el-1.0.0.zip"
   },
   {
@@ -53,7 +53,7 @@
    "name": "Persian",
    "nativeName": "فارسی",
    "version": 1,
-   "sha256": "72d590bff516209c6102e0451e5332da9be846ddc5bc6c45750abb729356d33e",
+   "sha256": "a681a988568ea877c9fea8c5d977b80b3c41a0c5e890b5d7952b70d9d7ab4301",
    "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/fa-1.0.0.zip"
   },
   {
@@ -61,7 +61,7 @@
    "name": "French",
    "nativeName": "Français",
    "version": 1,
-   "sha256": "ab35a2d781482a255f399946c8bb21a7b9d635df18d96645bf91f21196264353",
+   "sha256": "65065f947d9acff4c008c110be19a2d4e2b9dac54b50bb695aca92733761b1d9",
    "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/fr-1.0.0.zip"
   },
   {
@@ -69,7 +69,7 @@
    "name": "Hebrew",
    "nativeName": "עברית",
    "version": 1,
-   "sha256": "21fdce75880088bdb8b0ff62a6fe65d3543fdeecac139be340aa7633f8992829",
+   "sha256": "2e2283cc5b1c4363f714fae18f8cc7eeb20251c092b67a86ffe818d340df6323",
    "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/he-1.0.0.zip"
   },
   {
@@ -85,7 +85,7 @@
    "name": "Hungarian",
    "nativeName": "Magyar",
    "version": 1,
-   "sha256": "3da76333c0e6adc5fff3e6d6b81dcc6b28444832c295a03ec7c33a3093e7a1d5",
+   "sha256": "e93f5c17a3b84a682f6faf5199cfa4290b3aa4b0e4c0871636628c211d9d71e9",
    "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/hu-1.0.0.zip"
   },
   {
@@ -93,7 +93,7 @@
    "name": "Indonesian",
    "nativeName": "Bahasa Indonesia",
    "version": 1,
-   "sha256": "ddbbc634672e735593390e7ab891a563058ee90170b170aad40e943a0370964c",
+   "sha256": "c37ad8c7dcb0f05a1312b1654faeeff796facca9687fd7d7c36f1c59569d5afa",
    "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/id-1.0.0.zip"
   },
   {
@@ -101,7 +101,7 @@
    "name": "Italian",
    "nativeName": "Italiano",
    "version": 1,
-   "sha256": "f8c1db6042f39816503de67cbaf42046a239bc7c736522869b441e44f12e7597",
+   "sha256": "e36101a8e19e6a1e2ddbe7ca22e8b39abcec766bf676332ccc00e64bb84a9c99",
    "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/it-1.0.0.zip"
   },
   {
@@ -117,7 +117,7 @@
    "name": "Polish",
    "nativeName": "Polski",
    "version": 1,
-   "sha256": "5a7667fe17766bfad80ea13bc71c420a3a1823a41a59c7606120561eff02dc2c",
+   "sha256": "aa8a8d1cffa1361c770ebf35c049e721a9d0042ff8205f5124e8a1d028415db2",
    "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/pl-1.0.0.zip"
   },
   {
@@ -125,7 +125,7 @@
    "name": "Portuguese",
    "nativeName": "Português",
    "version": 1,
-   "sha256": "b972ee3e6cc31b303c77861ede8cab5a7181ef056e49a3267325e5b1e6c57791",
+   "sha256": "1a1c5f71a39d85f3346d40ab07393834490c71926d411d9a51fe295aed2079bb",
    "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/pt-1.0.0.zip"
   },
   {
@@ -133,7 +133,7 @@
    "name": "Romanian",
    "nativeName": "Română",
    "version": 1,
-   "sha256": "e431af86cc73e3b7e1443116ce586843c7d2ae42997be1886d2cc0f8b88ef422",
+   "sha256": "afcb5151764dcf67eff6dfeda3aedc9c41a6ae8c7d990fbee7aa8a7cf1d46b1d",
    "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/ro-1.0.0.zip"
   },
   {
@@ -157,7 +157,7 @@
    "name": "Turkish",
    "nativeName": "Türkçe",
    "version": 1,
-   "sha256": "c7c96c4cef12902e9412570b0cb5079bfbfbda91e4336c39cb120e1812fd217c",
+   "sha256": "132c2a1d798eb08328e45cbb0f7c8c6065619b3f673e20a0bda5cfa2b23607e9",
    "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/tr-1.0.0.zip"
   },
   {
@@ -173,7 +173,7 @@
    "name": "Vietnamese",
    "nativeName": "Tiếng Việt",
    "version": 1,
-   "sha256": "0b93db95124ced48fb0243e053773568d37080600cfecd7df5e3d138c6dda95b",
+   "sha256": "eaf33420e9bf20aeaff7964bb31e6047bb879807cf0df1dfeecd0003cfda5aa5",
    "url": "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/language-packs/vi-1.0.0.zip"
   }
  ]
