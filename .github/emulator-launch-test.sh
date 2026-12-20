@@ -60,24 +60,29 @@ adb exec-out screencap -p > launch-screenshot.png
 # device would pass every check above. Enable + select the service, focus the
 # try-field on the setup screen, and require mInputShown=true with an empty
 # crash buffer — the exact flow reported as "the keyboard never opens".
+# Force-stop BEFORE selecting: killing the package of the selected IME makes
+# Android revert the default, which would leave step 2 unchecked for no reason.
+adb shell am force-stop app.zenithboard
 adb shell ime enable app.zenithboard/.ime.ZenithImeService || true
 adb shell ime set app.zenithboard/.ime.ZenithImeService
-adb shell am force-stop app.zenithboard
+adb shell settings get secure default_input_method || true
 adb shell monkey -p app.zenithboard -c android.intent.category.LAUNCHER 1
 sleep 6
 
-# The try-field sits below several sections: scroll it into view first.
-adb shell input swipe 540 1600 540 600
-adb shell input swipe 540 1600 540 600
-sleep 1
-adb shell uiautomator dump /sdcard/ui.xml
-adb pull /sdcard/ui.xml ui.xml
-TAP=$(python3 - <<'EOF'
+# The try-field sits below several sections: scroll it into view with
+# screen-relative swipes until the dump contains it (resolution-independent).
+SIZE=$(adb shell wm size | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
+W=$(echo "$SIZE" | cut -d' ' -f1)
+H=$(echo "$SIZE" | cut -d' ' -f2)
+TAP=""
+for attempt in 1 2 3 4 5; do
+  adb shell uiautomator dump /sdcard/ui.xml
+  adb pull /sdcard/ui.xml ui.xml
+  TAP=$(python3 - <<'EOF'
 import xml.etree.ElementTree as ET
 try:
     root = ET.parse('ui.xml').getroot()
-except Exception as e:
-    print('', end='')
+except Exception:
     raise SystemExit
 for node in root.iter('node'):
     hay = (node.get('text', '') or '') + ' ' + (node.get('content-desc', '') or '')
@@ -88,6 +93,10 @@ for node in root.iter('node'):
         break
 EOF
 )
+  if [ -n "$TAP" ]; then break; fi
+  adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 4)) 300
+  sleep 1
+done
 if [ -z "$TAP" ]; then
   echo "::error::try-field not found after scrolling"
   adb exec-out screencap -p > ime-fail.png || true
