@@ -31,12 +31,14 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,6 +91,9 @@ private const val PRESS_ANIMATION_MILLIS = 70
 private const val CURSOR_STEP_DIVISOR = 9f
 private const val ONE_HANDED_FRACTION = 0.86f
 
+/** Key-label text size multiplier, provided by [KeyboardView] from the text-size setting. */
+private val LocalKeyTextScale = staticCompositionLocalOf { 1f }
+
 /** Gesture thresholds in dp, converted to px once per layout (see GestureConfig). */
 private const val GESTURE_TOUCH_SLOP = 8
 private const val GESTURE_MIN_SWIPE = 24
@@ -116,6 +121,12 @@ fun KeyboardView(
     // The performance optimizer's verdict: false snaps key transitions instead of
     // animating them, on devices that measured as unable to afford the frames.
     animationsEnabled: Boolean = true,
+    // Preferences: number row above the letters, glide interpretation, and the
+    // key height / label size multipliers.
+    numberRow: Boolean = false,
+    glideEnabled: Boolean = true,
+    keyHeightScale: Float = 1f,
+    textScale: Float = 1f,
 ) {
     val colors = theme.colors
     val iconPack = remember(theme.iconPackId) { IconPacks.byId(theme.iconPackId) }
@@ -162,7 +173,19 @@ fun KeyboardView(
                 )
 
             panel != null && mediaPanel != null -> mediaPanel(panel)
-            else -> KeyAreaDock(colors, iconPack, state, pack, onAction, animationsEnabled)
+            else ->
+                KeyAreaDock(
+                    colors,
+                    iconPack,
+                    state,
+                    pack,
+                    onAction,
+                    animationsEnabled,
+                    numberRow,
+                    glideEnabled,
+                    keyHeightScale,
+                    textScale,
+                )
         }
     }
 }
@@ -176,14 +199,24 @@ private fun KeyAreaDock(
     pack: LanguagePack,
     onAction: (KeyboardAction) -> Unit,
     animationsEnabled: Boolean,
+    numberRow: Boolean,
+    glideEnabled: Boolean,
+    keyHeightScale: Float,
+    textScale: Float,
 ) {
     if (state.oneHanded == OneHandedSide.NONE) {
-        KeyArea(colors, iconPack, state, pack, onAction, animationsEnabled)
+        CompositionLocalProvider(LocalKeyTextScale provides textScale) {
+            KeyArea(colors, iconPack, state, pack, onAction, animationsEnabled, numberRow, glideEnabled, keyHeightScale)
+        }
         return
     }
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         if (state.oneHanded == OneHandedSide.RIGHT) DockStrip(colors, state, onAction, Modifier.weight(1f))
-        Box(Modifier.weight(ONE_HANDED_FRACTION)) { KeyArea(colors, iconPack, state, pack, onAction, animationsEnabled) }
+        Box(Modifier.weight(ONE_HANDED_FRACTION)) {
+            CompositionLocalProvider(LocalKeyTextScale provides textScale) {
+                KeyArea(colors, iconPack, state, pack, onAction, animationsEnabled, numberRow, glideEnabled, keyHeightScale)
+            }
+        }
         if (state.oneHanded == OneHandedSide.LEFT) DockStrip(colors, state, onAction, Modifier.weight(1f))
     }
 }
@@ -365,20 +398,30 @@ private fun KeyArea(
     pack: LanguagePack,
     onAction: (KeyboardAction) -> Unit,
     animationsEnabled: Boolean,
+    numberRow: Boolean,
+    glideEnabled: Boolean,
+    keyHeightScale: Float,
 ) {
     val rows =
-        remember(state.hackerMode, state.symbolsPage, pack) {
-            if (state.hackerMode) HackerLayoutProvider.rowsForPage(state.symbolsPage) else rowsForPage(pack, state.symbolsPage)
+        remember(state.hackerMode, state.symbolsPage, pack, numberRow) {
+            val base =
+                if (state.hackerMode) {
+                    HackerLayoutProvider.rowsForPage(state.symbolsPage)
+                } else {
+                    rowsForPage(pack, state.symbolsPage)
+                }
+            withDigitRow(base, pack, numberRow && !state.symbolsPage)
         }
+    val keyHeight = KeyHeight * keyHeightScale
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = SidePadding)
-            .height(KeyHeight * rows.size + RowGap * (rows.size - 1)),
+            .height(keyHeight * rows.size + RowGap * (rows.size - 1)),
     ) {
         val density = LocalDensity.current
         val keyView = LocalView.current
-        val rowHeight = with(density) { KeyHeight.toPx() }
+        val rowHeight = with(density) { keyHeight.toPx() }
         val keyGap = with(density) { KeyGap.toPx() }
         val rowGap = with(density) { RowGap.toPx() }
         val areaWidth = constraints.maxWidth.toFloat()
@@ -423,7 +466,12 @@ private fun KeyArea(
                                 if (state.hapticsEnabled) keyView?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             },
                         ) { tracked ->
-                            for (action in tracked.toActions(layout, keyCenters, currentShiftOn)) currentOnAction(action)
+                            for (action in tracked.toActions(layout, keyCenters, currentShiftOn)) {
+                                // Glide typing off: swipes across the letters do nothing;
+                                // taps, long-presses and every other gesture still run.
+                                if (action is KeyboardAction.Glide && !glideEnabled) continue
+                                currentOnAction(action)
+                            }
                         }
                     }
                 },
@@ -675,7 +723,7 @@ private fun KeyCapContent(
         KeyKind.CHARACTER -> Text(
             text = if (shiftOn) cell.definition.shift ?: cell.definition.main.uppercase() else cell.definition.main,
             color = ink,
-            fontSize = 22.sp,
+            fontSize = 22.sp * LocalKeyTextScale.current,
         )
 
         KeyKind.SHIFT -> KeyIcon(
@@ -686,8 +734,8 @@ private fun KeyCapContent(
 
         KeyKind.BACKSPACE -> KeyIcon(KeyboardIcon.BACKSPACE, ink, iconPack)
         KeyKind.ENTER -> KeyIcon(KeyboardIcon.ENTER, ink, iconPack)
-        KeyKind.SYMBOLS -> Text(if (symbolsPage) "ABC" else "?123", color = ink, fontSize = 15.sp)
-        KeyKind.SPACE -> Text(spaceLabel, color = ink, fontSize = 14.sp)
+        KeyKind.SYMBOLS -> Text(if (symbolsPage) "ABC" else "?123", color = ink, fontSize = 15.sp * LocalKeyTextScale.current)
+        KeyKind.SPACE -> Text(spaceLabel, color = ink, fontSize = 14.sp * LocalKeyTextScale.current)
         KeyKind.ESC -> FunctionLabel("Esc", ink)
         KeyKind.TAB -> FunctionLabel("Tab", ink)
         KeyKind.CTRL -> FunctionLabel("Ctrl", if (ctrlArmed) colors.accentInk.toColor() else ink)
@@ -699,7 +747,7 @@ private fun KeyCapContent(
 
 @Composable
 private fun FunctionLabel(text: String, ink: Color) {
-    Text(text = text, color = ink, fontSize = 14.sp)
+    Text(text = text, color = ink, fontSize = 14.sp * LocalKeyTextScale.current)
 }
 
 private const val PRESSED_SCALE = 0.96f

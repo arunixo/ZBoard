@@ -3,6 +3,26 @@
 All notable changes to ZenithBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.12.0] - 2026-12-12
+
+### Changed
+
+- **Relicensed to GPL-3.0-or-later** (owner-approved) so mature open-source
+  keyboard code can be incorporated directly; Apache-2.0 dependencies remain
+  compatible. No third-party keyboard code ships in this release yet.
+
+### Added
+
+- **Number row** (Preferences): draws `1`-`0` above the letter rows on the
+  main page; packs with native digits use those instead, and the symbol page
+  is never given a second digit row.
+- **Glide typing switch** (Glide typing section): turning it off stops swipe
+  interpretation while taps, long-press accents and every other gesture keep
+  working.
+- **Key height** and **Key text size** sliders (Preferences): independent
+  multipliers for row height (`85`–`130%`) and key label size (`75`–`150%`),
+  applied live through the whole key area including one-handed mode.
+
 ## [2.11.0] - 2026-12-12
 
 ### Fixed

@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/arunixo/ZenithBoard/actions/workflows/build.yml/badge.svg)](https://github.com/arunixo/ZenithBoard/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/arunixo/ZenithBoard?style=flat-square&label=release)](https://github.com/arunixo/ZenithBoard/releases)
-[![License](https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Android](https://img.shields.io/badge/Android-API%2035-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com)
 [![Tests](https://img.shields.io/badge/tests-403%20passed-brightgreen?style=flat-square)](#build)
@@ -276,23 +276,21 @@ All notable changes are documented in **[CHANGELOG.md](CHANGELOG.md)**
 ```
 Copyright 2026 arunixo
 
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
+ZenithBoard is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version.
 
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
+ZenithBoard is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE. See the GNU General Public License for more details.
 ```
 
-Full text: **[LICENSE](LICENSE)** · Why Apache-2.0 over MIT: it carries an explicit
-**patent grant** and a trademark notice — both matter for a keyboard, a product category
-where defensive patents exist — while staying permissive. No GPL code is used anywhere,
-and no proprietary or decompiled code of any keyboard is included.
+Full text: **[LICENSE](LICENSE)** (GPL-3.0-or-later) · The project was relicensed
+from Apache-2.0 to GPL-3.0 with the owner's approval so that mature open-source
+keyboard code (HeliBoard and other GPL-3.0 projects) can be incorporated directly;
+Apache-2.0 dependencies remain compatible. No proprietary or decompiled code of
+any keyboard is included.
 
 Everything shipped in the APK is original ZenithBoard work except:
 
@@ -314,5 +312,5 @@ original work under Apache-2.0.
 ---
 
 <div align="center">
-<sub>Made with Kotlin · No telemetry · No ads · <a href="LICENSE">Apache-2.0</a></sub>
+<sub>Made with Kotlin · No telemetry · No ads · <a href="LICENSE">GPL-3.0</a></sub>
 </div>

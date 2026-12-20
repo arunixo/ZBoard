@@ -761,6 +761,10 @@ class ZenithImeService : ZenithCoreService() {
                 },
                 pack = pack ?: BuiltinLayouts.english,
                 animationsEnabled = animationsOn,
+                numberRow = userSettings.numberRow,
+                glideEnabled = userSettings.glideEnabled,
+                keyHeightScale = userSettings.keyHeightScale,
+                textScale = userSettings.textScale,
             )
             VoiceLayer(
                 outcome = voiceState,

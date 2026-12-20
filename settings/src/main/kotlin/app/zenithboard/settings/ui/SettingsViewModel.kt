@@ -75,6 +75,14 @@ class SettingsViewModel
             repository.setLauncherIconVisible(visible)
         }
 
+        fun setNumberRow(enabled: Boolean) = viewModelScope.launch { repository.setNumberRow(enabled) }
+
+        fun setGlideEnabled(enabled: Boolean) = viewModelScope.launch { repository.setGlideEnabled(enabled) }
+
+        fun setKeyHeightScale(scale: Float) = viewModelScope.launch { repository.setKeyHeightScale(scale) }
+
+        fun setTextScale(scale: Float) = viewModelScope.launch { repository.setTextScale(scale) }
+
         fun setOneHanded(side: OneHandedSide) = viewModelScope.launch { repository.setOneHanded(side) }
 
         fun setTranslationEnabled(enabled: Boolean) = viewModelScope.launch { repository.setTranslationEnabled(enabled) }

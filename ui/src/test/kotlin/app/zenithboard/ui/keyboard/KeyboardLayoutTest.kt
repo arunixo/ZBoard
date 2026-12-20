@@ -5,6 +5,7 @@ import app.zenithboard.core.layout.KeyDefinition
 import app.zenithboard.core.layout.LayoutGeometry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -104,6 +105,24 @@ class KeyboardLayoutTest {
         assertEquals(KeyboardAction.ToggleSymbols, keyTapAction(KeyDefinition(CommandKeys.SYMBOLS), shiftOn = false))
         assertEquals(KeyboardAction.Enter, keyTapAction(KeyDefinition(CommandKeys.ENTER), shiftOn = false))
         assertEquals(KeyboardAction.Type(" "), keyTapAction(KeyDefinition(CommandKeys.SPACE), shiftOn = false))
+    }
+
+    @Test
+    fun theNumberRowPrependsDefaultDigitsOnlyWhenItIsOn() {
+        val withRow = withDigitRow(letters, BuiltinLayouts.english, enabled = true)
+
+        assertEquals(letters.size + 1, withRow.size)
+        assertEquals((0..9).map { it.toString() }, withRow.first().keys.map { it.main })
+        // Off: the very same rows, nothing added.
+        assertSame(letters, withDigitRow(letters, BuiltinLayouts.english, enabled = false))
+    }
+
+    @Test
+    fun aPackNativeDigitRowWinsOverTheDefaultOne() {
+        val pack = BuiltinLayouts.english.copy(digitRow = listOf("১", "২"))
+        val rows = withDigitRow(letters, pack, enabled = true)
+
+        assertEquals(listOf("১", "২"), rows.first().keys.map { it.main })
     }
 
     @Test

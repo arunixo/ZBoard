@@ -114,6 +114,17 @@ internal fun bottomRow(pack: LanguagePack): RowDefinition = RowDefinition(
     ),
 )
 
+/**
+ * Prepends the number row when the setting is on. The pack's own [LanguagePack.digitRow]
+ * wins (native digits for scripts that have them); packs without one get `1`-`0`. The
+ * symbol page already leads with digits, so it never gets a second row.
+ */
+fun withDigitRow(rows: List<RowDefinition>, pack: LanguagePack, enabled: Boolean): List<RowDefinition> {
+    if (!enabled) return rows
+    val digits = pack.digitRow.ifEmpty { (0..9).map { it.toString() } }
+    return listOf(RowDefinition(digits.map { KeyDefinition(main = it) })) + rows
+}
+
 private const val FUNCTION_KEY_WEIGHT = 1.4f
 
 /** The key whose cell contains the point, or null in a gap. */

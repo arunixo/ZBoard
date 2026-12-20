@@ -25,6 +25,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,6 +54,7 @@ import app.zenithboard.settings.themestore.ThemeStoreScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 /**
  * The whole settings surface, arranged in Gboard's order: languages, preferences,
@@ -93,6 +95,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             // theme, privacy, advanced.
             LanguagesSection(context)
             PreferencesSection(current, viewModel, context)
+            GlideSection(current, viewModel)
             VoiceSection(current, viewModel)
             TranslationSection(current, viewModel)
             EmojiSection(current, viewModel)
@@ -242,6 +245,13 @@ private fun LanguagesSection(context: Context) {
 @Composable
 private fun PreferencesSection(current: UserSettings, viewModel: SettingsViewModel, context: Context) {
     SectionTitle("Preferences")
+    SwitchRow(
+        "Number row",
+        "Show1-0 above the letter rows on the main page.",
+        current.numberRow,
+    ) {
+        viewModel.setNumberRow(it)
+    }
     ChoiceRow("One-handed", SettingsViewModel.ONE_HANDED_CHOICES, current.oneHanded) {
         viewModel.setOneHanded(it)
     }
@@ -252,6 +262,22 @@ private fun PreferencesSection(current: UserSettings, viewModel: SettingsViewMod
     ) {
         viewModel.setHapticsEnabled(it)
     }
+    ScaleRow(
+        title = "Key height",
+        detail = "Taller keys are easier to hit; shorter ones fit more on screen.",
+        value = current.keyHeightScale,
+        range = 0.85f..1.30f,
+    ) {
+        viewModel.setKeyHeightScale(it)
+    }
+    ScaleRow(
+        title = "Key text size",
+        detail = "The label size on every key, independent of the key height.",
+        value = current.textScale,
+        range = 0.75f..1.50f,
+    ) {
+        viewModel.setTextScale(it)
+    }
     SwitchRow(
         "Show in app list",
         "Hide the launcher icon. The keyboard keeps working; switch this back on to bring the icon back.",
@@ -259,6 +285,39 @@ private fun PreferencesSection(current: UserSettings, viewModel: SettingsViewMod
     ) {
         LauncherIconVisibility.setVisible(context, it)
         viewModel.setLauncherIconVisible(it)
+    }
+}
+
+@Composable
+private fun GlideSection(current: UserSettings, viewModel: SettingsViewModel) {
+    SectionTitle("Glide typing")
+    SwitchRow(
+        "Swipe to type",
+        "Trace across the keys to write a word; lifting the finger inserts what was traced.",
+        current.glideEnabled,
+    ) {
+        viewModel.setGlideEnabled(it)
+    }
+}
+
+@Composable
+private fun ScaleRow(
+    title: String,
+    detail: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit,
+) {
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text("${(value * 100).roundToInt()}%", style = MaterialTheme.typography.bodySmall)
+        }
+        Slider(value = value, onValueChange = onChange, valueRange = range)
+        Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

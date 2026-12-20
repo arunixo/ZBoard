@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.zenithboard.core.di.IoDispatcher
 import app.zenithboard.core.layout.OneHandedSide
@@ -101,6 +102,22 @@ class SettingsRepository
             store.edit { it[Keys.LAUNCHER_ICON_VISIBLE] = visible }
         }
 
+        suspend fun setNumberRow(enabled: Boolean) {
+            store.edit { it[Keys.NUMBER_ROW] = enabled }
+        }
+
+        suspend fun setGlideEnabled(enabled: Boolean) {
+            store.edit { it[Keys.GLIDE_ENABLED] = enabled }
+        }
+
+        suspend fun setKeyHeightScale(scale: Float) {
+            store.edit { it[Keys.KEY_HEIGHT_SCALE] = scale }
+        }
+
+        suspend fun setTextScale(scale: Float) {
+            store.edit { it[Keys.TEXT_SCALE] = scale }
+        }
+
         suspend fun setTranslationEnabled(enabled: Boolean) {
             store.edit { it[Keys.TRANSLATION_ENABLED] = enabled }
         }
@@ -152,6 +169,10 @@ class SettingsRepository
                     .getOrDefault(OneHandedSide.NONE),
                 hapticsEnabled = this[Keys.HAPTICS] ?: true,
                 launcherIconVisible = this[Keys.LAUNCHER_ICON_VISIBLE] ?: true,
+                numberRow = this[Keys.NUMBER_ROW] ?: false,
+                glideEnabled = this[Keys.GLIDE_ENABLED] ?: true,
+                keyHeightScale = this[Keys.KEY_HEIGHT_SCALE] ?: 1f,
+                textScale = this[Keys.TEXT_SCALE] ?: 1f,
                 translationEnabled = this[Keys.TRANSLATION_ENABLED] ?: false,
                 translationTargetLanguage = this[Keys.TRANSLATION_TARGET] ?: "en",
                 activeLanguagePackId = this[Keys.ACTIVE_PACK] ?: "en_US",
@@ -213,6 +234,10 @@ class SettingsRepository
             val PACKAGE_PROFILES = stringPreferencesKey("package_profiles")
             val HAPTICS = booleanPreferencesKey("haptics_enabled")
             val LAUNCHER_ICON_VISIBLE = booleanPreferencesKey("launcher_icon_visible")
+            val NUMBER_ROW = booleanPreferencesKey("number_row")
+            val GLIDE_ENABLED = booleanPreferencesKey("glide_enabled")
+            val KEY_HEIGHT_SCALE = floatPreferencesKey("key_height_scale")
+            val TEXT_SCALE = floatPreferencesKey("text_scale")
         }
     }
 

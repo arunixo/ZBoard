@@ -46,6 +46,14 @@ data class UserSettings(
     val hapticsEnabled: Boolean = true,
     /** Whether the launcher icon shows in the app list (Gboard's "Show in app list"). */
     val launcherIconVisible: Boolean = true,
+    /** Draws the digit row above the letters on the main page (Gboard's "Number row"). */
+    val numberRow: Boolean = false,
+    /** Interprets long finger swipes across the keys as word input. */
+    val glideEnabled: Boolean = true,
+    /** Key height multiplier; 1.0 is the shipped72 dp row. */
+    val keyHeightScale: Float = 1f,
+    /** Key label text size multiplier; 1.0 is the shipped22 sp. */
+    val textScale: Float = 1f,
 ) {
     val isProxyConfigured: Boolean
         get() = !proxyUrl.isNullOrBlank()
