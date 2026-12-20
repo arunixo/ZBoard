@@ -1,13 +1,17 @@
 package app.zenithboard
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -29,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -58,6 +64,7 @@ import app.zenithboard.update.DiagnosticsManager
 import app.zenithboard.update.UpdateChecker
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
+import java.io.File
 import javax.inject.Inject
 
 /**
@@ -163,6 +170,8 @@ class MainActivity : ComponentActivity() {
             ) {
                 Text(stringResource(R.string.setup_language_store))
             }
+
+            CrashReportDialog()
 
             HealthSection(diagnostics)
             UpdateSection(updater)
@@ -372,6 +381,45 @@ class MainActivity : ComponentActivity() {
             Text(title, style = MaterialTheme.typography.titleMedium)
             content()
         }
+    }
+
+    /**
+     * Offers the trace [ZenithApplication] recorded for the last uncaught crash. The IME
+     * runs in this process, so a keyboard that dies on start lands here — copying the
+     * report is how a field device hands the exact stack back for a fix.
+     */
+    @Composable
+    private fun CrashReportDialog() {
+        var visible by remember {
+            mutableStateOf(File(filesDir, ZenithApplication.LAST_CRASH_FILE).exists())
+        }
+        if (!visible) return
+        val context = LocalContext.current
+        AlertDialog(
+            onDismissRequest = { visible = false },
+            title = { Text(stringResource(R.string.crash_dialog_title)) },
+            text = { Text(stringResource(R.string.crash_dialog_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val file = File(filesDir, ZenithApplication.LAST_CRASH_FILE)
+                        val report = runCatching { file.readText() }.getOrDefault("")
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("ZenithBoard crash report", report))
+                        file.delete()
+                        visible = false
+                        Toast.makeText(context, context.getString(R.string.crash_dialog_copied), Toast.LENGTH_LONG).show()
+                    },
+                ) {
+                    Text(stringResource(R.string.crash_dialog_copy))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { visible = false }) {
+                    Text(stringResource(R.string.crash_dialog_later))
+                }
+            },
+        )
     }
 
     /** One numbered step: a tick or a cross, the step's title and, while it is open, a button. */

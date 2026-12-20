@@ -1,21 +1,26 @@
 #!/usr/bin/env bash
-# Launch gate: install the debug APK, fire the MAIN/LAUNCHER intent exactly like a
-# home-screen tap, and fail unless the process stays alive with MainActivity resumed
-# and an empty crash buffer. Everything lives in this file so the whole test runs in
-# one shell — variables must survive from line to line.
+# Launch gate: install the APK users actually run, fire the MAIN/LAUNCHER intent
+# exactly like a home-screen tap, require the process to stay alive with MainActivity
+# resumed and an empty crash buffer — then enable the IME, focus the setup screen's
+# try-field and require the keyboard itself to be shown with an empty crash buffer.
+# Everything lives in this file so the whole test runs in one shell — variables must
+# survive from line to line.
 set -euxo pipefail
 
 APK=""
-# The emulator is x86_64: prefer that build, then the universal APK. The debug
-# build splits per ABI, and a mismatched install fails with NO_MATCHING_ABIS.
+# Prefer the RELEASE build: that is what ships, R8 minification and all. Fall back to
+# debug splits if the release outputs are not on disk. The emulator is x86_64: an
+# ABI-mismatched install fails with NO_MATCHING_ABIS.
 for candidate in \
+  app/build/outputs/apk/release/app-x86_64-release.apk \
+  app/build/outputs/apk/release/app-universal-release.apk \
   app/build/outputs/apk/debug/app-x86_64-debug.apk \
   app/build/outputs/apk/debug/app-universal-debug.apk; do
   if [ -f "$candidate" ]; then APK="$candidate"; break; fi
 done
 if [ -z "$APK" ]; then
-  echo "::error::no x86_64 or universal debug APK under app/build/outputs/apk/debug/"
-  ls -la app/build/outputs/apk/debug/ || true
+  echo "::error::no installable APK under app/build/outputs/apk/"
+  ls -la app/build/outputs/apk/release/ app/build/outputs/apk/debug/ || true
   exit 1
 fi
 
@@ -49,5 +54,64 @@ if ! echo "$RESUMED" | grep -q app.zenithboard; then
 fi
 
 adb exec-out screencap -p > launch-screenshot.png
+
+# --- IME phase -------------------------------------------------------------
+# The launcher tap never starts the input method, so an IME that dies on this
+# device would pass every check above. Enable + select the service, focus the
+# try-field on the setup screen, and require mInputShown=true with an empty
+# crash buffer — the exact flow reported as "the keyboard never opens".
+adb shell ime enable app.zenithboard/.ime.ZenithImeService || true
+adb shell ime set app.zenithboard/.ime.ZenithImeService
 adb shell am force-stop app.zenithboard
-echo "LAUNCH TEST PASSED (pid $PID)"
+adb shell monkey -p app.zenithboard -c android.intent.category.LAUNCHER 1
+sleep 6
+
+# The try-field sits below several sections: scroll it into view first.
+adb shell input swipe 540 1600 540 600
+adb shell input swipe 540 1600 540 600
+sleep 1
+adb shell uiautomator dump /sdcard/ui.xml
+adb pull /sdcard/ui.xml ui.xml
+TAP=$(python3 - <<'EOF'
+import xml.etree.ElementTree as ET
+try:
+    root = ET.parse('ui.xml').getroot()
+except Exception as e:
+    print('', end='')
+    raise SystemExit
+for node in root.iter('node'):
+    hay = (node.get('text', '') or '') + ' ' + (node.get('content-desc', '') or '')
+    if 'Try the keyboard here' in hay:
+        b = node.get('bounds', '')
+        nums = [int(v) for v in b.replace('[', '').replace(']', ' ').replace(',', ' ').split()]
+        print((nums[0] + nums[2]) // 2, (nums[1] + nums[3]) // 2)
+        break
+EOF
+)
+if [ -z "$TAP" ]; then
+  echo "::error::try-field not found after scrolling"
+  adb exec-out screencap -p > ime-fail.png || true
+  adb logcat -d -b crash || true
+  exit 1
+fi
+adb shell input tap $TAP
+sleep 4
+
+adb exec-out screencap -p > ime-screenshot.png
+SHOWN=$(adb shell dumpsys input_method | tr -d '\r' | grep -E 'mInputShown=true' | head -1 || true)
+if [ -z "$SHOWN" ]; then
+  echo "::error::keyboard did not show for the try-field"
+  adb shell dumpsys input_method | tail -60 || true
+  adb logcat -d -b crash || true
+  adb logcat -d | tail -300 || true
+  exit 1
+fi
+
+adb logcat -d -b crash | tee ime-crash-buffer.txt
+if grep -q app.zenithboard ime-crash-buffer.txt; then
+  echo "::error::fatal exception while showing the keyboard"
+  exit 1
+fi
+
+adb shell am force-stop app.zenithboard
+echo "LAUNCH TEST PASSED (pid $PID, keyboard shown)"

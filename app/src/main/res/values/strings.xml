@@ -17,6 +17,11 @@
     <string name="setup_open_app_settings">ZenithBoard settings</string>
     <string name="setup_try_field_label">Try the keyboard here</string>
     <string name="setup_try_field_hint">Tap here, then type, swipe or use the microphone</string>
+    <string name="crash_dialog_title">Crash report found</string>
+    <string name="crash_dialog_body">ZenithBoard recorded a crash the last time it ran — this is likely why the keyboard does not open. Copy the report and send it along with your message.</string>
+    <string name="crash_dialog_copy">Copy report</string>
+    <string name="crash_dialog_later">Later</string>
+    <string name="crash_dialog_copied">Report copied — paste it in your message</string>
 
     <!-- v2 extras -->
     <string name="setup_language_store">Language store</string>

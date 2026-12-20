@@ -3,6 +3,29 @@
 All notable changes to ZenithBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.12.1] - 2026-12-20
+
+### Fixed
+
+- **Keyboard never opening on a device (field report: Redmi 10A).** The IME
+  runs inside the app's process, so any fault while the input method starts
+  takes the whole app down with it — the observed "tap the try-field, app
+  closes" and "no keyboard anywhere". Three defences now stand in that path:
+  the input view falls back to a visible notice instead of dying, a controller
+  that fails twice becomes a null controller instead of a crash, and a language
+  pack that will not parse falls back to the built-in layout.
+- **Crash reports from the field.** Every uncaught crash (IME included) is
+  written to `last_crash.log`; the setup screen offers it for copying when one
+  exists, so a device that still fails can hand back the exact stack.
+
+### Changed
+
+- **CI now tests what users run.** The emulator gate installs the *release*
+  (R8-minified) APK, enables and selects the IME, taps the setup screen's
+  try-field and requires the keyboard to be actually shown with an empty crash
+  buffer — previously only the launcher tap of the debug APK was tested, so an
+  input-method crash could ship unnoticed.
+
 ## [2.12.0] - 2026-12-12
 
 ### Changed

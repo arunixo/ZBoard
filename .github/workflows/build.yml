@@ -142,12 +142,15 @@ jobs:
           # variable can be lost between lines.
           script: bash .github/emulator-launch-test.sh
 
-      - name: Upload launch screenshot
+      - name: Upload launch screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: launch-screenshot
-          path: launch-screenshot.png
+          path: |
+            launch-screenshot.png
+            ime-screenshot.png
+            ime-fail.png
           if-no-files-found: ignore
 
   release:

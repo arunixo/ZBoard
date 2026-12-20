@@ -222,8 +222,9 @@ class ZenithImeService : ZenithCoreService() {
         super.onCreate()
         // Dictionaries (bundled, packs, imported), the emoji index and the frame watch
         // all come up through the optimizer, before the first keystroke instead of
-        // during it.
-        optimizer.warmUpAll()
+        // during it. A warm-up fault degrades speed, never the keyboard: it is logged
+        // by the optimizer and must not take the service down with it.
+        runCatching { optimizer.warmUpAll() }
         applicationScope.launch {
             settings.settings.collect { latestSettings = it }
         }
@@ -232,25 +233,43 @@ class ZenithImeService : ZenithCoreService() {
     override fun onCreateInputView(): View {
         // A fresh view means a fresh composition; the owner of a previous view must not outlive it.
         viewOwner?.destroy()
-        optimizer.startFrameWatch()
-        val view = ComposeView(this)
-        viewOwner = InputViewLifecycleOwner(view)
-        view.setContent { KeyboardContent() }
-        // Inline autofill chips ride above the keyboard as platform views; everything
-        // else the keyboard draws stays in the Compose tree below them.
-        val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val strip =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                visibility = View.GONE
-                val pad = (8 * resources.displayMetrics.density).toInt()
-                val padY = (4 * resources.displayMetrics.density).toInt()
-                setPadding(pad, padY, pad, padY)
+        // The input view is the keyboard's one chance to come up: if anything in it
+        // throws on this device, the host app must keep running with a visible notice
+        // instead of dying with this process — and the trace lands in the crash report.
+        return runCatching {
+            optimizer.startFrameWatch()
+            val view = ComposeView(this)
+            viewOwner = InputViewLifecycleOwner(view)
+            view.setContent { KeyboardContent() }
+            // Inline autofill chips ride above the keyboard as platform views; everything
+            // else the keyboard draws stays in the Compose tree below them.
+            val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            val strip =
+                LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    visibility = View.GONE
+                    val pad = (8 * resources.displayMetrics.density).toInt()
+                    val padY = (4 * resources.displayMetrics.density).toInt()
+                    setPadding(pad, padY, pad, padY)
+                }
+            inlineStrip = strip
+            container.addView(strip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            container.addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            container
+        }.getOrElse { failure ->
+            PrivacyGuard.logThrowable(TAG, "input view creation failed", failure)
+            ComposeView(this).apply {
+                viewOwner = InputViewLifecycleOwner(this)
+                setContent {
+                    Text(
+                        text = "ZenithBoard could not open the keyboard on this device. " +
+                            "Open the app to copy the crash report.",
+                        color = androidx.compose.ui.graphics.Color(0xFFB00020),
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    )
+                }
             }
-        inlineStrip = strip
-        container.addView(strip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        container.addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        return container
+        }
     }
 
     /**
@@ -412,11 +431,18 @@ class ZenithImeService : ZenithCoreService() {
                 }
             }.getOrElse {
                 PrivacyGuard.logThrowable(TAG, "controller creation failed; rebuilding", it)
-                controllerFactory.create(editor, field.context).also { created ->
-                    created.onVoiceToggle = { toggleVoice() }
-                    created.onCommand = { id, argument -> runCommand(id, argument) }
-                    created.onAiWriting = { action -> runAiWriting(action) }
-                    created.onCameraOcr = { runCameraOcr() }
+                // The rebuild gets the same guard: a device where creation fails twice
+                // gets a null controller (plain service, no typing) instead of a crash.
+                runCatching {
+                    controllerFactory.create(editor, field.context).also { created ->
+                        created.onVoiceToggle = { toggleVoice() }
+                        created.onCommand = { id, argument -> runCommand(id, argument) }
+                        created.onAiWriting = { action -> runAiWriting(action) }
+                        created.onCameraOcr = { runCameraOcr() }
+                    }
+                }.getOrElse { second ->
+                    PrivacyGuard.logThrowable(TAG, "controller rebuild failed", second)
+                    null
                 }
             }
         registerClipboardListener()
@@ -701,7 +727,9 @@ class ZenithImeService : ZenithCoreService() {
         val level by pipeline.level.collectAsState()
         val animationsOn by optimizer.animationsEnabled.collectAsState()
         val pack by produceState<LanguagePack?>(initialValue = null, userSettings.activeLanguagePackId) {
-            value = packInstaller.activePack()
+            // A pack that will not parse must fall back to the built-in layout, never
+            // take the whole keyboard down on the first frame.
+            value = runCatching { packInstaller.activePack() }.getOrNull()
         }
 
         LaunchedEffect(current, userSettings.developerMode, userSettings.oneHanded, userSettings.hapticsEnabled) {
