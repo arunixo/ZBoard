@@ -1,6 +1,7 @@
 package app.zenithboard
 
 import android.app.Application
+import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.util.Log
@@ -43,6 +44,7 @@ class ZenithApplication : Application(), ImageLoaderFactory {
      * process, so its crashes land here too.
      */
     private fun installCrashRecorder() {
+        recorderContext = applicationContext
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             recordCrash("uncaught/${thread.name}", throwable)
@@ -78,6 +80,9 @@ class ZenithApplication : Application(), ImageLoaderFactory {
         /** Where crash reports are left for the setup screen's copy dialog. */
         const val LAST_CRASH_FILE = "last_crash.log"
 
+        /** Set by [installCrashRecorder]; the companion cannot see the instance. */
+        private var recorderContext: Context? = null
+
         /**
          * Appends one failure (uncaught, or caught on a guarded IME path) to
          * [LAST_CRASH_FILE]. The keyboard calls this for faults it survived, so a
@@ -85,6 +90,7 @@ class ZenithApplication : Application(), ImageLoaderFactory {
          * can send back — the report keeps the newest few entries only.
          */
         fun recordCrash(tag: String, throwable: Throwable) {
+            val context = recorderContext ?: return
             runCatching {
                 val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
                 val report =
@@ -104,7 +110,7 @@ class ZenithApplication : Application(), ImageLoaderFactory {
                             cause = cause.cause
                         }
                     }
-                val file = File(filesDir, LAST_CRASH_FILE)
+                val file = File(context.filesDir, LAST_CRASH_FILE)
                 val existing = file.takeIf { it.exists() }?.readText().orEmpty()
                 val merged = report + "\n--------\n" + existing
                 file.writeText(merged.lines().take(600).joinToString("\n"))
