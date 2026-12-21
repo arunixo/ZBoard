@@ -130,6 +130,10 @@ class SettingsRepository
             store.edit { it[Keys.KEY_GAP_SCALE] = scale }
         }
 
+        suspend fun setContactSuggestions(enabled: Boolean) {
+            store.edit { it[Keys.CONTACT_SUGGESTIONS] = enabled }
+        }
+
         /** The whole configuration as portable JSON — the "Backup settings" file. */
         suspend fun exportSettings(): String = SettingsBackup.toJson(current())
 
@@ -243,6 +247,7 @@ class SettingsRepository
                 splitEnabled = this[Keys.SPLIT_ENABLED] ?: false,
                 splitFraction = this[Keys.SPLIT_FRACTION] ?: 0.5f,
                 keyGapScale = this[Keys.KEY_GAP_SCALE] ?: 1f,
+                contactSuggestions = this[Keys.CONTACT_SUGGESTIONS] ?: false,
                 translationEnabled = this[Keys.TRANSLATION_ENABLED] ?: false,
                 translationTargetLanguage = this[Keys.TRANSLATION_TARGET] ?: "en",
                 activeLanguagePackId = this[Keys.ACTIVE_PACK] ?: "en_US",
@@ -311,6 +316,7 @@ class SettingsRepository
             val SPLIT_ENABLED = booleanPreferencesKey("split_enabled")
             val SPLIT_FRACTION = floatPreferencesKey("split_fraction")
             val KEY_GAP_SCALE = floatPreferencesKey("key_gap_scale")
+            val CONTACT_SUGGESTIONS = booleanPreferencesKey("contact_suggestions")
         }
     }
 

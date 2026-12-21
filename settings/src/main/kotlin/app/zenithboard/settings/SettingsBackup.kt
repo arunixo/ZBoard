@@ -49,6 +49,7 @@ object SettingsBackup {
                 put("splitEnabled", JsonValue.Bool(settings.splitEnabled))
                 put("splitFraction", JsonValue.Num(settings.splitFraction.toString()))
                 put("keyGapScale", JsonValue.Num(settings.keyGapScale.toString()))
+                put("contactSuggestions", JsonValue.Bool(settings.contactSuggestions))
             }
         return MiniJson.write(JsonValue.Obj(fields))
     }
@@ -112,6 +113,7 @@ object SettingsBackup {
             splitEnabled = root.optBool("splitEnabled", defaults.splitEnabled),
             splitFraction = floatOf("splitFraction", defaults.splitFraction).coerceIn(0.3f, 0.7f),
             keyGapScale = floatOf("keyGapScale", defaults.keyGapScale),
+            contactSuggestions = root.optBool("contactSuggestions", defaults.contactSuggestions),
         )
     }
 

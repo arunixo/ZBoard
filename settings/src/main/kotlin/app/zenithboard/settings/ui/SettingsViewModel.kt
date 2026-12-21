@@ -89,6 +89,8 @@ class SettingsViewModel
 
         fun setKeyGapScale(scale: Float) = viewModelScope.launch { repository.setKeyGapScale(scale) }
 
+        fun setContactSuggestions(enabled: Boolean) = viewModelScope.launch { repository.setContactSuggestions(enabled) }
+
         /** The backup file body; run from a settings-screen coroutine. */
         suspend fun exportSettings(): String = repository.exportSettings()
 

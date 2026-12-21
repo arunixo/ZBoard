@@ -1,13 +1,17 @@
 package app.zenithboard.ime
 
+import android.Manifest
 import android.app.WallpaperManager
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.ContactsContract
 import android.provider.MediaStore
+import android.text.input.InputType
 import android.util.Size
 import android.view.KeyEvent
 import android.view.View
@@ -190,6 +194,14 @@ class ZenithImeService : ZenithCoreService() {
     private var currentEditor: TextEditor? = null
     private var translateNextVoice = false
     private var controller by mutableStateOf<KeyboardController?>(null)
+
+    /** Phone/number fields swap the letters for a dial pad. */
+    private val numericMode = mutableStateOf(false)
+    private val numericPhone = mutableStateOf(false)
+
+    /** Contact names for the opt-in suggestions; null until first loaded. */
+    private var contactNames: List<String>? = null
+
     private var viewOwner: InputViewLifecycleOwner? = null
 
     /**
@@ -457,6 +469,7 @@ class ZenithImeService : ZenithCoreService() {
                     created.onOneHandedChange = { side -> applicationScope.launch { settings.setOneHanded(side) } }
                     created.onAiWriting = { action -> runAiWriting(action) }
                     created.onCameraOcr = { runCameraOcr() }
+                    created.contactSuggest = { typed -> contactMatches(typed) }
                 }
             }.getOrElse {
                 PrivacyGuard.logThrowable(TAG, "controller creation failed; rebuilding", it)
@@ -469,6 +482,7 @@ class ZenithImeService : ZenithCoreService() {
                         created.onCommand = { id, argument -> runCommand(id, argument) }
                         created.onAiWriting = { action -> runAiWriting(action) }
                         created.onCameraOcr = { runCameraOcr() }
+                        created.contactSuggest = { typed -> contactMatches(typed) }
                     }
                 }.getOrElse { second ->
                     PrivacyGuard.logThrowable(TAG, "controller rebuild failed", second)
@@ -489,6 +503,48 @@ class ZenithImeService : ZenithCoreService() {
         // owners back on the current decor right before the keyboard is shown.
         ensureViewTreeOwners()
         processPendingOcr()
+        // Phone and number fields get the dial pad instead of the letters.
+        val fieldClass = (info?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
+        numericPhone.value = fieldClass == InputType.TYPE_CLASS_PHONE
+        numericMode.value = fieldClass == InputType.TYPE_CLASS_PHONE || fieldClass == InputType.TYPE_CLASS_NUMBER
+        // Contact suggestions are opt-in; the names are read once, on device, and
+        // only while the setting is on (the query itself re-checks the permission).
+        if (userSettings.contactSuggestions && contactNames == null) {
+            applicationScope.launch { contactNames = loadContactNames() }
+        }
+    }
+
+    /** Opt-in contact suggestions: names starting with the word being typed. */
+    private fun contactMatches(typed: String): List<String> {
+        if (!userSettings.contactSuggestions || typed.isBlank()) return emptyList()
+        val names = contactNames ?: return emptyList()
+        return names
+            .asSequence()
+            .filter { it.startsWith(typed, ignoreCase = true) }
+            .take(2)
+            .toList()
+    }
+
+    private fun loadContactNames(): List<String> {
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            return emptyList()
+        }
+        return runCatching {
+            val names = mutableListOf<String>()
+            contentResolver
+                .query(
+                    ContactsContract.Contacts.CONTENT_URI,
+                    arrayOf(ContactsContract.Contacts.DISPLAY_NAME),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor ->
+                    while (cursor.moveToNext()) {
+                        cursor.getString(0)?.takeIf { it.isNotBlank() }?.let(names::add)
+                    }
+                }
+            names.distinct().sorted()
+        }.getOrDefault(emptyList())
     }
 
     /** Selection changes drive the strip: with text selected the writing tools appear. */
@@ -833,6 +889,8 @@ class ZenithImeService : ZenithCoreService() {
                 onSplitFractionChange = { fraction ->
                     applicationScope.launch { settings.setSplitFraction(fraction) }
                 },
+                numericMode = numericMode.value,
+                numericPhone = numericPhone.value,
             )
             VoiceLayer(
                 outcome = voiceState,

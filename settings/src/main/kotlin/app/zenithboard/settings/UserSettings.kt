@@ -60,6 +60,8 @@ data class UserSettings(
     val splitFraction: Float = 0.5f,
     /** Gap between keys multiplier;1.0 is the shipped6 dp. */
     val keyGapScale: Float = 1f,
+    /** Offer contact names in the suggestion strip (needs READ_CONTACTS). */
+    val contactSuggestions: Boolean = false,
 ) {
     val isProxyConfigured: Boolean
         get() = !proxyUrl.isNullOrBlank()

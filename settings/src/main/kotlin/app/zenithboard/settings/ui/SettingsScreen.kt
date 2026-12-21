@@ -97,6 +97,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             LanguagesSection(context)
             PreferencesSection(current, viewModel, context)
             GlideSection(current, viewModel)
+            TextCorrectionSection(current, viewModel)
             VoiceSection(current, viewModel)
             TranslationSection(current, viewModel)
             EmojiSection(current, viewModel)
@@ -388,6 +389,40 @@ private fun ScaleRow(
         }
         Slider(value = value, onValueChange = onChange, valueRange = range)
         Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * Text correction, in Gboard's serial position (after Glide typing, before Voice
+ * typing). The one switch here needs a runtime permission, so enabling it asks
+ * for contacts access first and only records the setting when access is granted;
+ * nothing is ever uploaded — see `ZenithImeService.loadContactNames`.
+ */
+@Composable
+private fun TextCorrectionSection(current: UserSettings, viewModel: SettingsViewModel) {
+    SectionTitle("Text correction")
+    val context = LocalContext.current
+    val permissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            viewModel.setContactSuggestions(granted)
+        }
+    SwitchRow(
+        "Contact name suggestions",
+        "Suggest people from your contacts while you type. Names are read on this device only.",
+        current.contactSuggestions,
+    ) { enable ->
+        if (!enable) {
+            viewModel.setContactSuggestions(false)
+            return@SwitchRow
+        }
+        val granted =
+            context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            viewModel.setContactSuggestions(true)
+        } else {
+            permissionLauncher.launch(android.Manifest.permission.READ_CONTACTS)
+        }
     }
 }
 

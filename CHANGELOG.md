@@ -3,6 +3,30 @@
 All notable changes to ZenithBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.14.0] - 2026-12-21
+
+### Added
+
+- **Dial pad in phone and number fields**: focusing a phone or numeric field
+  swaps the letters for a five-row dial pad — nine digits, a filler key
+  ("*" for phone fields, "." for numbers), backspace, and a full-width enter
+  bar at the bottom. The switch is automatic from the field's input type, like
+  Gboard's; every other field keeps the normal layout.
+- **Contact name suggestions** (opt-in, new "Text correction" section in
+  Gboard's serial position between Glide typing and Voice typing): names from
+  the device's contacts join the strip right after the best dictionary word
+  while you type their prefix. Enabling the switch asks for contacts access
+  first and only records the setting when access is granted; names are read
+  once, on device, never leave it, and a denial simply keeps the feature off.
+  Covered by the settings backup like every other switch.
+
+### Verified
+
+- **Emoji search** was audited end to end: the picker's search field re-filters
+  the in-memory `EmojiSearchIndex` per keystroke (with recent-first ordering
+  when the query is empty) and is covered by `EmojiSearchIndexTest` — no change
+  was needed.
+
 ## [2.13.0] - 2026-12-21
 
 ### Added

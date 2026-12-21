@@ -36,6 +36,7 @@ class SettingsBackupTest {
                 splitEnabled = true,
                 splitFraction = 0.42f,
                 keyGapScale = 1.3f,
+                contactSuggestions = true,
             )
 
         val restored = SettingsBackup.fromJson(SettingsBackup.toJson(original))

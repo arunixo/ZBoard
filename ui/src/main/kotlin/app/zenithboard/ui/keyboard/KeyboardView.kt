@@ -66,6 +66,7 @@ import app.zenithboard.core.layout.KeyDefinition
 import app.zenithboard.core.layout.LanguagePack
 import app.zenithboard.core.layout.LayoutGeometry
 import app.zenithboard.core.layout.OneHandedSide
+import app.zenithboard.core.layout.RowDefinition
 import app.zenithboard.core.writing.AiWritingAction
 import app.zenithboard.ui.icons.IconPack
 import app.zenithboard.ui.icons.IconPacks
@@ -86,6 +87,23 @@ private val KeyCornerRadius = 12.dp
 
 /** The empty channel between the two halves of a split keyboard. */
 private val SplitGap = 30.dp
+
+/**
+ * The dial pad shown while a phone or number field is focused: nine digits, a
+ * filler key ("*" for phone, "." for numbers), backspace, and a full-width
+ * enter bar — five rows, the same height as the letter layout with a number row.
+ */
+private fun dialpadRows(phone: Boolean): List<RowDefinition> {
+    fun rowOf(vararg labels: String) = RowDefinition(labels.map { KeyDefinition(it) })
+    val filler = if (phone) "*" else "."
+    return listOf(
+        rowOf("1", "2", "3"),
+        rowOf("4", "5", "6"),
+        rowOf("7", "8", "9"),
+        rowOf(filler, "0", CommandKeys.BACKSPACE),
+        RowDefinition(listOf(KeyDefinition(CommandKeys.ENTER, weight = 3f))),
+    )
+}
 private val PopupCell = 40.dp
 private val PopupHeight = 54.dp
 private const val SUGGESTION_SLOTS = 3
@@ -137,6 +155,9 @@ fun KeyboardView(
     splitFraction: Float = 0.5f,
     keyGapScale: Float = 1f,
     onSplitFractionChange: (Float) -> Unit = {},
+    // Phone / number fields: the letter keys become a dial pad (see [dialpadRows]).
+    numericMode: Boolean = false,
+    numericPhone: Boolean = false,
 ) {
     val colors = theme.colors
     val iconPack = remember(theme.iconPackId) { IconPacks.byId(theme.iconPackId) }
@@ -199,6 +220,8 @@ fun KeyboardView(
                     splitFraction,
                     keyGapScale,
                     onSplitFractionChange,
+                    numericMode,
+                    numericPhone,
                 )
         }
     }
@@ -221,12 +244,15 @@ private fun KeyAreaDock(
     splitFraction: Float,
     keyGapScale: Float,
     onSplitFractionChange: (Float) -> Unit,
+    numericMode: Boolean,
+    numericPhone: Boolean,
 ) {
     if (state.oneHanded == OneHandedSide.NONE) {
         CompositionLocalProvider(LocalKeyTextScale provides textScale) {
             KeyArea(
                 colors, iconPack, state, pack, onAction, animationsEnabled,
                 numberRow, glideEnabled, keyHeightScale, splitEnabled, splitFraction, keyGapScale, onSplitFractionChange,
+                numericMode, numericPhone,
             )
         }
         return
@@ -238,6 +264,7 @@ private fun KeyAreaDock(
                 KeyArea(
                     colors, iconPack, state, pack, onAction, animationsEnabled,
                     numberRow, glideEnabled, keyHeightScale, splitEnabled, splitFraction, keyGapScale, onSplitFractionChange,
+                    numericMode, numericPhone,
                 )
             }
         }
@@ -429,16 +456,16 @@ private fun KeyArea(
     splitFraction: Float,
     keyGapScale: Float,
     onSplitFractionChange: (Float) -> Unit,
+    numericMode: Boolean,
+    numericPhone: Boolean,
 ) {
     val rows =
-        remember(state.hackerMode, state.symbolsPage, pack, numberRow) {
-            val base =
-                if (state.hackerMode) {
-                    HackerLayoutProvider.rowsForPage(state.symbolsPage)
-                } else {
-                    rowsForPage(pack, state.symbolsPage)
-                }
-            withDigitRow(base, pack, numberRow && !state.symbolsPage)
+        remember(state.hackerMode, state.symbolsPage, pack, numberRow, numericMode, numericPhone) {
+            when {
+                numericMode -> dialpadRows(numericPhone)
+                state.hackerMode -> HackerLayoutProvider.rowsForPage(state.symbolsPage)
+                else -> withDigitRow(rowsForPage(pack, state.symbolsPage), pack, numberRow && !state.symbolsPage)
+            }
         }
     val keyHeight = KeyHeight * keyHeightScale
     // The live split seat: seeded from the setting, moved by the centre-bar drag,

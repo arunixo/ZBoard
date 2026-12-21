@@ -74,6 +74,12 @@ class KeyboardController(
     val state: StateFlow<KeyboardUiState> = _state.asStateFlow()
 
     private var fieldContext: FieldContext = FieldContext(incognito = false, password = false)
+
+    /**
+     * Contact-name matches the service contributes to the strip when the opt-in
+     * setting is on; empty while the setting is off or the names are not loaded.
+     */
+    var contactSuggest: (String) -> List<String> = { emptyList() }
     private var manualShift = false
     private var autoShift = false
 
@@ -606,9 +612,18 @@ class KeyboardController(
                                 }
                             }
                         }
-                    publishTypingState(shown, EmojiSuggester.suggest(before))
-                    if (shown.isNotEmpty()) {
-                        analytics.track(AnalyticsEvent.SUGGESTION_SHOWN, mapOf(AnalyticsDimension.COUNT to shown.size.toLong()))
+                    // Opt-in contact names join the strip after the best dictionary
+                    // word, so a matching person is visible even when the engine
+                    // already filled all three slots.
+                    val withContacts =
+                        if (typed.isNotBlank() && contactSuggest(typed).isNotEmpty()) {
+                            (shown.take(1) + contactSuggest(typed)).distinct().take(3)
+                        } else {
+                            shown
+                        }
+                    publishTypingState(withContacts, EmojiSuggester.suggest(before))
+                    if (withContacts.isNotEmpty()) {
+                        analytics.track(AnalyticsEvent.SUGGESTION_SHOWN, mapOf(AnalyticsDimension.COUNT to withContacts.size.toLong()))
                     }
                 }.onFailure {
                     publishTypingState(emptyList(), emptyList())
