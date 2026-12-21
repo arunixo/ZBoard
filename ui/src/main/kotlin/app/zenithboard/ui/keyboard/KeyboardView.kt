@@ -8,9 +8,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -49,6 +51,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,6 +83,9 @@ private val KeyGap = 6.dp
 private val RowGap = 7.dp
 private val SidePadding = 4.dp
 private val KeyCornerRadius = 12.dp
+
+/** The empty channel between the two halves of a split keyboard. */
+private val SplitGap = 30.dp
 private val PopupCell = 40.dp
 private val PopupHeight = 54.dp
 private const val SUGGESTION_SLOTS = 3
@@ -127,6 +133,10 @@ fun KeyboardView(
     glideEnabled: Boolean = true,
     keyHeightScale: Float = 1f,
     textScale: Float = 1f,
+    splitEnabled: Boolean = false,
+    splitFraction: Float = 0.5f,
+    keyGapScale: Float = 1f,
+    onSplitFractionChange: (Float) -> Unit = {},
 ) {
     val colors = theme.colors
     val iconPack = remember(theme.iconPackId) { IconPacks.byId(theme.iconPackId) }
@@ -185,6 +195,10 @@ fun KeyboardView(
                     glideEnabled,
                     keyHeightScale,
                     textScale,
+                    splitEnabled,
+                    splitFraction,
+                    keyGapScale,
+                    onSplitFractionChange,
                 )
         }
     }
@@ -203,10 +217,17 @@ private fun KeyAreaDock(
     glideEnabled: Boolean,
     keyHeightScale: Float,
     textScale: Float,
+    splitEnabled: Boolean,
+    splitFraction: Float,
+    keyGapScale: Float,
+    onSplitFractionChange: (Float) -> Unit,
 ) {
     if (state.oneHanded == OneHandedSide.NONE) {
         CompositionLocalProvider(LocalKeyTextScale provides textScale) {
-            KeyArea(colors, iconPack, state, pack, onAction, animationsEnabled, numberRow, glideEnabled, keyHeightScale)
+            KeyArea(
+                colors, iconPack, state, pack, onAction, animationsEnabled,
+                numberRow, glideEnabled, keyHeightScale, splitEnabled, splitFraction, keyGapScale, onSplitFractionChange,
+            )
         }
         return
     }
@@ -214,7 +235,10 @@ private fun KeyAreaDock(
         if (state.oneHanded == OneHandedSide.RIGHT) DockStrip(colors, state, onAction, Modifier.weight(1f))
         Box(Modifier.weight(ONE_HANDED_FRACTION)) {
             CompositionLocalProvider(LocalKeyTextScale provides textScale) {
-                KeyArea(colors, iconPack, state, pack, onAction, animationsEnabled, numberRow, glideEnabled, keyHeightScale)
+                KeyArea(
+                    colors, iconPack, state, pack, onAction, animationsEnabled,
+                    numberRow, glideEnabled, keyHeightScale, splitEnabled, splitFraction, keyGapScale, onSplitFractionChange,
+                )
             }
         }
         if (state.oneHanded == OneHandedSide.LEFT) DockStrip(colors, state, onAction, Modifier.weight(1f))
@@ -401,6 +425,10 @@ private fun KeyArea(
     numberRow: Boolean,
     glideEnabled: Boolean,
     keyHeightScale: Float,
+    splitEnabled: Boolean,
+    splitFraction: Float,
+    keyGapScale: Float,
+    onSplitFractionChange: (Float) -> Unit,
 ) {
     val rows =
         remember(state.hackerMode, state.symbolsPage, pack, numberRow) {
@@ -413,6 +441,9 @@ private fun KeyArea(
             withDigitRow(base, pack, numberRow && !state.symbolsPage)
         }
     val keyHeight = KeyHeight * keyHeightScale
+    // The live split seat: seeded from the setting, moved by the centre-bar drag,
+    // and written back to the repository when the finger lifts.
+    var fraction by remember(splitFraction) { mutableStateOf(splitFraction) }
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
@@ -422,11 +453,20 @@ private fun KeyArea(
         val density = LocalDensity.current
         val keyView = LocalView.current
         val rowHeight = with(density) { keyHeight.toPx() }
-        val keyGap = with(density) { KeyGap.toPx() }
+        val keyGap = with(density) { (KeyGap * keyGapScale).toPx() }
         val rowGap = with(density) { RowGap.toPx() }
+        val splitGapPx = with(density) { SplitGap.toPx() }
         val areaWidth = constraints.maxWidth.toFloat()
-        val layout = remember(rows, areaWidth, rowHeight) {
-            LayoutGeometry.build(rows, areaWidth, rowHeight * rows.size, keyGap, rowGap)
+        val layout = remember(rows, areaWidth, rowHeight, keyGap, splitEnabled, fraction) {
+            LayoutGeometry.build(
+                rows,
+                areaWidth,
+                rowHeight * rows.size,
+                keyGap,
+                rowGap,
+                splitFraction = if (splitEnabled) fraction else null,
+                splitGap = splitGapPx,
+            )
         }
         val keyCenters = remember(layout) { letterCenters(layout) }
         val pressed = remember { mutableStateOf<String?>(null) }
@@ -435,16 +475,7 @@ private fun KeyArea(
         val currentOnAction by rememberUpdatedState(onAction)
         val popupCell = with(density) { PopupCell.toPx() }
         val popupHeight = with(density) { PopupHeight.toPx() }
-        // Gesture thresholds are authored in dp and converted once per layout, so the
-        // same flick counts as a word deletion on every screen density.
-        val gestureConfig =
-            remember(density, rowHeight) {
-                GestureConfig(
-                    touchSlop = with(density) { GESTURE_TOUCH_SLOP.dp.toPx() },
-                    minSwipeDistance = with(density) { GESTURE_MIN_SWIPE.dp.toPx() },
-                    minGlideDistance = with(density) { GESTURE_MIN_GLIDE.dp.toPx() },
-                )
-            }
+        val gestureConfig = remember(density) { gestureConfigFor(density) }
 
         Box(
             modifier = Modifier
@@ -477,26 +508,120 @@ private fun KeyArea(
                 },
         )
 
-        for (row in layout.rows) {
-            for (cell in row) {
-                KeyCap(
-                    cell = cell,
-                    isPressed = pressed.value == cell.definition.main,
-                    shiftOn = state.shiftOn,
-                    symbolsPage = state.symbolsPage,
-                    spaceLabel = pack.bottomRow.spaceLabel,
-                    ctrlArmed = state.ctrlArmed,
-                    altArmed = state.altArmed,
-                    colors = colors,
-                    iconPack = iconPack,
-                    animationsEnabled = animationsEnabled,
-                    modifier = Modifier
-                        .offset { IntOffset(cell.left.roundToInt(), cell.top.roundToInt()) }
-                        .size(with(density) { cell.width.toDp() }, with(density) { cell.height.toDp() }),
-                )
-            }
+        KeyGrid(layout, pressed.value, state, pack, colors, iconPack, animationsEnabled)
+        KeyOverlays(
+            popup.value,
+            popupCell,
+            popupHeight,
+            areaWidth,
+            colors,
+            splitEnabled,
+            fraction,
+            splitGapPx,
+            onSplitDrag = { dx -> fraction = (fraction + dx / areaWidth).coerceIn(0.3f, 0.7f) },
+            onSplitDragEnd = { onSplitFractionChange(fraction) },
+        )
+    }
+}
+
+/**
+ * Gesture thresholds are authored in dp and converted per density, so the same
+ * flick counts as a word deletion on every screen.
+ */
+private fun gestureConfigFor(density: Density): GestureConfig =
+    GestureConfig(
+        touchSlop = with(density) { GESTURE_TOUCH_SLOP.dp.toPx() },
+        minSwipeDistance = with(density) { GESTURE_MIN_SWIPE.dp.toPx() },
+        minGlideDistance = with(density) { GESTURE_MIN_GLIDE.dp.toPx() },
+    )
+
+/** Draws every key of the built layout at its cell. */
+@Composable
+private fun KeyGrid(
+    layout: BuiltLayout,
+    pressed: String?,
+    state: KeyboardUiState,
+    pack: LanguagePack,
+    colors: KeyboardColors,
+    iconPack: IconPack,
+    animationsEnabled: Boolean,
+) {
+    val density = LocalDensity.current
+    for (row in layout.rows) {
+        for (cell in row) {
+            KeyCap(
+                cell = cell,
+                isPressed = pressed == cell.definition.main,
+                shiftOn = state.shiftOn,
+                symbolsPage = state.symbolsPage,
+                spaceLabel = pack.bottomRow.spaceLabel,
+                ctrlArmed = state.ctrlArmed,
+                altArmed = state.altArmed,
+                colors = colors,
+                iconPack = iconPack,
+                animationsEnabled = animationsEnabled,
+                modifier = Modifier
+                    .offset { IntOffset(cell.left.roundToInt(), cell.top.roundToInt()) }
+                    .size(with(density) { cell.width.toDp() }, with(density) { cell.height.toDp() }),
+            )
         }
-        popup.value?.let { LongPressPopupView(it, colors, popupCell, popupHeight, areaWidth) }
+    }
+}
+
+/** The long-press popup and the split bar — everything drawn above the keys. */
+@Composable
+private fun BoxScope.KeyOverlays(
+    popup: LongPressPopup?,
+    popupCell: Float,
+    popupHeight: Float,
+    areaWidth: Float,
+    colors: KeyboardColors,
+    splitEnabled: Boolean,
+    fraction: Float,
+    splitGapPx: Float,
+    onSplitDrag: (Float) -> Unit,
+    onSplitDragEnd: () -> Unit,
+) {
+    popup?.let { LongPressPopupView(it, colors, popupCell, popupHeight, areaWidth) }
+    if (splitEnabled) {
+        SplitDragHandle(colors, fraction, areaWidth, splitGapPx, onSplitDrag, onSplitDragEnd)
+    }
+}
+
+/**
+ * The bar sitting in the split gap. Dragging it re-seats the two halves
+ * (0.3–0.7 of the width); lifting writes the position back through the caller.
+ */
+@Composable
+private fun BoxScope.SplitDragHandle(
+    colors: KeyboardColors,
+    fraction: Float,
+    areaWidth: Float,
+    splitGapPx: Float,
+    onDrag: (Float) -> Unit,
+    onDragEnd: () -> Unit,
+) {
+    Box(
+        Modifier
+            .offset { IntOffset(((areaWidth - splitGapPx) * fraction).roundToInt(), 0) }
+            .width(with(LocalDensity.current) { splitGapPx.toDp() })
+            .fillMaxHeight()
+            .pointerInput(areaWidth, splitGapPx) {
+                detectDragGestures(
+                    onDragEnd = { onDragEnd() },
+                ) { change, drag ->
+                    change.consume()
+                    onDrag(drag.x)
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .width(4.dp)
+                .fillMaxHeight(0.3f)
+                .background(colors.divider.toColor(), RoundedCornerShape(2.dp)),
+        )
     }
 }
 

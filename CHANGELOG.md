@@ -3,6 +3,24 @@
 All notable changes to ZenithBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.13.0] - 2026-12-21
+
+### Added
+
+- **Split keyboard** (Preferences): every row is cut into two halves with an
+  empty channel between them — each half re-normalises its keys over the space
+  it has, so touch targets stay rectangular and the gap lines up across all
+  rows. Drag the centre bar to re-seat it anywhere from30% to70% of the width;
+  the position persists. Layout geometry is unit tested (no key ever sits in
+  the gap, both halves stay populated even at the extremes).
+- **Key gap slider** (Preferences): the space between keys,50%–160% of the
+  shipped6 dp, applied live like the other sizing sliders.
+- **Backup / restore** (Advanced): every setting exports as one JSON document
+  through the system document picker and imports back the same way. Unknown
+  fields are ignored, missing ones keep defaults, and API keys are never
+  written into or touched by a backup — they are sealed per device. Round-trip
+  and validation covered by `SettingsBackupTest`.
+
 ## [2.12.2] - 2026-12-21
 
 ### Fixed

@@ -83,6 +83,19 @@ class SettingsViewModel
 
         fun setTextScale(scale: Float) = viewModelScope.launch { repository.setTextScale(scale) }
 
+        fun setSplitEnabled(enabled: Boolean) = viewModelScope.launch { repository.setSplitEnabled(enabled) }
+
+        fun setSplitFraction(fraction: Float) = viewModelScope.launch { repository.setSplitFraction(fraction) }
+
+        fun setKeyGapScale(scale: Float) = viewModelScope.launch { repository.setKeyGapScale(scale) }
+
+        /** The backup file body; run from a settings-screen coroutine. */
+        suspend fun exportSettings(): String = repository.exportSettings()
+
+        /** Restores a picked backup file; false means the document was not valid JSON. */
+        suspend fun importSettings(json: String): Boolean =
+            runCatching { repository.importSettings(json) }.isSuccess
+
         fun setOneHanded(side: OneHandedSide) = viewModelScope.launch { repository.setOneHanded(side) }
 
         fun setTranslationEnabled(enabled: Boolean) = viewModelScope.launch { repository.setTranslationEnabled(enabled) }

@@ -118,6 +118,73 @@ class SettingsRepository
             store.edit { it[Keys.TEXT_SCALE] = scale }
         }
 
+        suspend fun setSplitEnabled(enabled: Boolean) {
+            store.edit { it[Keys.SPLIT_ENABLED] = enabled }
+        }
+
+        suspend fun setSplitFraction(fraction: Float) {
+            store.edit { it[Keys.SPLIT_FRACTION] = fraction.coerceIn(0.3f, 0.7f) }
+        }
+
+        suspend fun setKeyGapScale(scale: Float) {
+            store.edit { it[Keys.KEY_GAP_SCALE] = scale }
+        }
+
+        /** The whole configuration as portable JSON — the "Backup settings" file. */
+        suspend fun exportSettings(): String = SettingsBackup.toJson(current())
+
+        /**
+         * Restores a backup file. Unknown fields are ignored, missing ones keep their
+         * defaults, and API keys are never touched: they stay as they are on this
+         * device (see [SettingsBackup]).
+         */
+        suspend fun importSettings(json: String) {
+            val restored = SettingsBackup.fromJson(json)
+            store.edit { prefs ->
+                prefs[Keys.THEME_PRESET] = restored.themePresetId
+                if (restored.customThemeJson == null) {
+                    prefs.remove(Keys.CUSTOM_THEME)
+                } else {
+                    prefs[Keys.CUSTOM_THEME] = restored.customThemeJson
+                }
+                prefs[Keys.DYNAMIC_COLOR] = restored.dynamicColor
+                prefs[Keys.ICON_PACK] = restored.iconPackId
+                prefs[Keys.COLOR_OVERRIDES] = encodeOverrides(restored.colorOverrides)
+                prefs[Keys.LOCAL_ONLY] = restored.localOnly
+                prefs[Keys.CLOUD_INCOGNITO] = restored.cloudInIncognito
+                prefs[Keys.VOICE_MODE] = restored.voiceMode.name
+                if (restored.proxyUrl == null) {
+                    prefs.remove(Keys.PROXY_URL)
+                } else {
+                    prefs[Keys.PROXY_URL] = restored.proxyUrl
+                }
+                prefs[Keys.DEVELOPER_MODE] = restored.developerMode
+                prefs[Keys.ONE_HANDED] = restored.oneHanded.name
+                prefs[Keys.TRANSLATION_ENABLED] = restored.translationEnabled
+                prefs[Keys.TRANSLATION_TARGET] = restored.translationTargetLanguage
+                prefs[Keys.ACTIVE_PACK] = restored.activeLanguagePackId
+                if (restored.languagePackCdnUrl == null) {
+                    prefs.remove(Keys.PACK_CDN)
+                } else {
+                    prefs[Keys.PACK_CDN] = restored.languagePackCdnUrl
+                }
+                if (restored.packageProfiles.isEmpty()) {
+                    prefs.remove(Keys.PACKAGE_PROFILES)
+                } else {
+                    prefs[Keys.PACKAGE_PROFILES] = encodeProfiles(restored.packageProfiles)
+                }
+                prefs[Keys.HAPTICS] = restored.hapticsEnabled
+                prefs[Keys.LAUNCHER_ICON_VISIBLE] = restored.launcherIconVisible
+                prefs[Keys.NUMBER_ROW] = restored.numberRow
+                prefs[Keys.GLIDE_ENABLED] = restored.glideEnabled
+                prefs[Keys.KEY_HEIGHT_SCALE] = restored.keyHeightScale
+                prefs[Keys.TEXT_SCALE] = restored.textScale
+                prefs[Keys.SPLIT_ENABLED] = restored.splitEnabled
+                prefs[Keys.SPLIT_FRACTION] = restored.splitFraction
+                prefs[Keys.KEY_GAP_SCALE] = restored.keyGapScale
+            }
+        }
+
         suspend fun setTranslationEnabled(enabled: Boolean) {
             store.edit { it[Keys.TRANSLATION_ENABLED] = enabled }
         }
@@ -173,6 +240,9 @@ class SettingsRepository
                 glideEnabled = this[Keys.GLIDE_ENABLED] ?: true,
                 keyHeightScale = this[Keys.KEY_HEIGHT_SCALE] ?: 1f,
                 textScale = this[Keys.TEXT_SCALE] ?: 1f,
+                splitEnabled = this[Keys.SPLIT_ENABLED] ?: false,
+                splitFraction = this[Keys.SPLIT_FRACTION] ?: 0.5f,
+                keyGapScale = this[Keys.KEY_GAP_SCALE] ?: 1f,
                 translationEnabled = this[Keys.TRANSLATION_ENABLED] ?: false,
                 translationTargetLanguage = this[Keys.TRANSLATION_TARGET] ?: "en",
                 activeLanguagePackId = this[Keys.ACTIVE_PACK] ?: "en_US",
@@ -238,6 +308,9 @@ class SettingsRepository
             val GLIDE_ENABLED = booleanPreferencesKey("glide_enabled")
             val KEY_HEIGHT_SCALE = floatPreferencesKey("key_height_scale")
             val TEXT_SCALE = floatPreferencesKey("text_scale")
+            val SPLIT_ENABLED = booleanPreferencesKey("split_enabled")
+            val SPLIT_FRACTION = floatPreferencesKey("split_fraction")
+            val KEY_GAP_SCALE = floatPreferencesKey("key_gap_scale")
         }
     }
 

@@ -827,6 +827,12 @@ class ZenithImeService : ZenithCoreService() {
                 glideEnabled = userSettings.glideEnabled,
                 keyHeightScale = userSettings.keyHeightScale,
                 textScale = userSettings.textScale,
+                splitEnabled = userSettings.splitEnabled,
+                splitFraction = userSettings.splitFraction,
+                keyGapScale = userSettings.keyGapScale,
+                onSplitFractionChange = { fraction ->
+                    applicationScope.launch { settings.setSplitFraction(fraction) }
+                },
             )
             VoiceLayer(
                 outcome = voiceState,

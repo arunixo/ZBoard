@@ -71,6 +71,11 @@ object LayoutGeometry {
     /**
      * Lays out weighted keys into cells. Gaps are subtracted first and the remaining
      * space is distributed proportionally to the row/key weights.
+     *
+     * When [splitFraction] is set, every row is cut into two halves with an empty
+     * [splitGap] between them (the split keyboard): each half re-normalises its own
+     * keys over the space that side has, so touch targets stay rectangular and the
+     * gap sits at the same x on every row.
      */
     fun build(
         rows: List<RowDefinition>,
@@ -78,27 +83,71 @@ object LayoutGeometry {
         height: Float,
         keyGap: Float,
         rowGap: Float,
+        splitFraction: Float? = null,
+        splitGap: Float = 0f,
     ): BuiltLayout {
         require(width > 0f && height > 0f) { "Layout area must be positive" }
         val rowWeightSum = rows.sumOf { it.weight.toDouble() }.toFloat().coerceAtLeast(0.001f)
         val usableHeight = (height - rowGap * (rows.size - 1)).coerceAtLeast(0f)
+        val split = splitFraction?.takeIf { splitGap > 0f && it in 0.1f..0.9f }
+        val splitX = split?.let { (width - splitGap) * it }
 
         var top = 0f
         val built = ArrayList<List<KeyCell>>(rows.size)
         for (row in rows) {
             val rowHeight = usableHeight * row.weight / rowWeightSum
-            val keyWeightSum = row.keys.sumOf { it.weight.toDouble() }.toFloat().coerceAtLeast(0.001f)
-            val usableWidth = (width - keyGap * (row.keys.size - 1)).coerceAtLeast(0f)
-            var left = 0f
-            val cells = ArrayList<KeyCell>(row.keys.size)
-            for (key in row.keys) {
-                val keyWidth = usableWidth * key.weight / keyWeightSum
-                cells.add(KeyCell(key, left, top, keyWidth, rowHeight))
-                left += keyWidth + keyGap
-            }
+            val cells: List<KeyCell> =
+                if (split == null || splitX == null) {
+                    layRow(row.keys, x0 = 0f, areaWidth = width, keyGap = keyGap, rowHeight = rowHeight, top = top)
+                } else {
+                    val cut = cutIndexFor(row.keys, split)
+                    val leftCells =
+                        if (cut > 0) layRow(row.keys.take(cut), 0f, splitX, keyGap, rowHeight, top) else emptyList()
+                    val rightCells =
+                        if (cut < row.keys.size) {
+                            layRow(row.keys.drop(cut), splitX + splitGap, width - splitX - splitGap, keyGap, rowHeight, top)
+                        } else {
+                            emptyList()
+                        }
+                    leftCells + rightCells
+                }
             built.add(cells)
             top += rowHeight + rowGap
         }
         return BuiltLayout(built, width, height)
+    }
+
+    /** Keys for the left half: the first index whose weight reaches the fraction. */
+    private fun cutIndexFor(keys: List<KeyDefinition>, fraction: Float): Int {
+        if (keys.size < 2) return keys.size
+        val total = keys.sumOf { it.weight.toDouble() }.toFloat().coerceAtLeast(0.001f)
+        var cumulative = 0f
+        for ((index, key) in keys.withIndex()) {
+            cumulative += key.weight
+            if (cumulative >= fraction * total) return (index + 1).coerceIn(1, keys.size - 1)
+        }
+        return keys.size - 1
+    }
+
+    /** One contiguous run of keys spread over [areaWidth] starting at [x0]. */
+    private fun layRow(
+        keys: List<KeyDefinition>,
+        x0: Float,
+        areaWidth: Float,
+        keyGap: Float,
+        rowHeight: Float,
+        top: Float,
+    ): List<KeyCell> {
+        if (keys.isEmpty()) return emptyList()
+        val keyWeightSum = keys.sumOf { it.weight.toDouble() }.toFloat().coerceAtLeast(0.001f)
+        val usableWidth = (areaWidth - keyGap * (keys.size - 1)).coerceAtLeast(0f)
+        var left = x0
+        val cells = ArrayList<KeyCell>(keys.size)
+        for (key in keys) {
+            val keyWidth = usableWidth * key.weight / keyWeightSum
+            cells.add(KeyCell(key, left, top, keyWidth, rowHeight))
+            left += keyWidth + keyGap
+        }
+        return cells
     }
 }

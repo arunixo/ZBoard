@@ -54,6 +54,12 @@ data class UserSettings(
     val keyHeightScale: Float = 1f,
     /** Key label text size multiplier; 1.0 is the shipped22 sp. */
     val textScale: Float = 1f,
+    /** Splits the keys into two halves with a draggable centre gap. */
+    val splitEnabled: Boolean = false,
+    /** Where the split gap sits,0.3–0.7 of the keyboard width. */
+    val splitFraction: Float = 0.5f,
+    /** Gap between keys multiplier;1.0 is the shipped6 dp. */
+    val keyGapScale: Float = 1f,
 ) {
     val isProxyConfigured: Boolean
         get() = !proxyUrl.isNullOrBlank()

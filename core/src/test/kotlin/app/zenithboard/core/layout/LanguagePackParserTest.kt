@@ -100,6 +100,49 @@ class LanguagePackParserTest {
     }
 
     @Test
+    fun splitPutsAnEmptyGapBetweenTwoLivingHalves() {
+        val rows =
+            listOf(
+                RowDefinition(listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p").map { KeyDefinition(it) }),
+                RowDefinition(listOf("a", "s", "d", "f", "g", "h", "j", "k", "l").map { KeyDefinition(it) }),
+            )
+        val gap = 10f
+        val layout =
+            LayoutGeometry.build(
+                rows,
+                width = 100f,
+                height = 40f,
+                keyGap = 0f,
+                rowGap = 0f,
+                splitFraction = 0.5f,
+                splitGap = gap,
+            )
+        val gapStart = (100f - gap) * 0.5f
+
+        for (row in layout.rows) {
+            assertTrue("left half is populated", row.any { it.centerX < gapStart })
+            assertTrue("right half is populated", row.any { it.centerX > gapStart + gap })
+            for (cell in row) {
+                val beforeGap = cell.left + cell.width <= gapStart + 0.01f
+                val afterGap = cell.left >= gapStart + gap - 0.01f
+                assertTrue("cell ${cell.definition.main} never sits in the gap", beforeGap || afterGap)
+                assertTrue(cell.left >= 0f && cell.left + cell.width <= 100.01f)
+            }
+        }
+    }
+
+    @Test
+    fun splitAtAnExtremeFractionStillKeepsTwoSides() {
+        val rows = listOf(RowDefinition(listOf(KeyDefinition("a"), KeyDefinition("b"))))
+        val layout =
+            LayoutGeometry.build(rows, width = 100f, height = 10f, keyGap = 0f, rowGap = 0f, splitFraction = 0.9f, splitGap = 8f)
+        val cells = layout.rows[0]
+
+        assertEquals(2, cells.size)
+        assertTrue(cells[0].left + cells[0].width <= cells[1].left)
+    }
+
+    @Test
     fun roundTripsThroughMiniJson() {
         val pack = LanguagePackParser.parse(packJson)
         // The parser reads from the tree; make sure the tree itself serializes cleanly.

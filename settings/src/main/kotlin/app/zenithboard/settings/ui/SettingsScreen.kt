@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -256,6 +257,13 @@ private fun PreferencesSection(current: UserSettings, viewModel: SettingsViewMod
         viewModel.setOneHanded(it)
     }
     SwitchRow(
+        "Split keyboard",
+        "Two halves with an empty gap in the middle; drag the centre bar to re-seat it.",
+        current.splitEnabled,
+    ) {
+        viewModel.setSplitEnabled(it)
+    }
+    SwitchRow(
         "Key vibration",
         "A light tick on every key touch, following the system's keyboard-tap strength.",
         current.hapticsEnabled,
@@ -278,6 +286,14 @@ private fun PreferencesSection(current: UserSettings, viewModel: SettingsViewMod
     ) {
         viewModel.setTextScale(it)
     }
+    ScaleRow(
+        title = "Key gap",
+        detail = "The space between keys.",
+        value = current.keyGapScale,
+        range = 0.5f..1.60f,
+    ) {
+        viewModel.setKeyGapScale(it)
+    }
     SwitchRow(
         "Show in app list",
         "Hide the launcher icon. The keyboard keeps working; switch this back on to bring the icon back.",
@@ -298,6 +314,60 @@ private fun GlideSection(current: UserSettings, viewModel: SettingsViewModel) {
     ) {
         viewModel.setGlideEnabled(it)
     }
+}
+
+/**
+ * Backup / restore of every setting as one JSON document. The file travels through
+ * the system's document picker (SAF) and never touches the network; API keys are
+ * not part of a backup — see [app.zenithboard.settings.SettingsBackup].
+ */
+@Composable
+private fun BackupRestoreRow(viewModel: SettingsViewModel) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var notice by remember { mutableStateOf<String?>(null) }
+
+    val exportLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                val ok =
+                    runCatching {
+                        val body = viewModel.exportSettings()
+                        val stream = context.contentResolver.openOutputStream(uri) ?: error("no stream")
+                        stream.use { it.write(body.toByteArray()) }
+                    }.isSuccess
+                notice = if (ok) "Backup written to the picked file." else "Backup failed."
+            }
+        }
+    val importLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                val ok =
+                    runCatching {
+                        val stream = context.contentResolver.openInputStream(uri) ?: error("no stream")
+                        val body = stream.use { it.readBytes().decodeToString() }
+                        viewModel.importSettings(body)
+                    }.getOrDefault(false)
+                notice =
+                    if (ok) {
+                        "Backup restored."
+                    } else {
+                        "That file is not a ZenithBoard settings backup."
+                    }
+            }
+        }
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { exportLauncher.launch("zenithboard-settings.json") }) {
+            Text("Backup settings")
+        }
+        OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
+            Text("Restore")
+        }
+    }
+    notice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 }
 
 @Composable
@@ -373,6 +443,7 @@ private fun PrivacySection(current: UserSettings, viewModel: SettingsViewModel) 
 @Composable
 private fun AdvancedSection(current: UserSettings, viewModel: SettingsViewModel) {
     SectionTitle("Advanced")
+    BackupRestoreRow(viewModel)
     ProxyField(current.proxyUrl.orEmpty()) { viewModel.setProxyUrl(it) }
     KeyField("Voice transcription key", current.voiceApiKey, ApiKeyKind.VOICE, viewModel)
     KeyField("OpenAI key (translation + AI writing)", current.translationApiKey, ApiKeyKind.TRANSLATION, viewModel)
