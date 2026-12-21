@@ -11,7 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.ContactsContract
 import android.provider.MediaStore
-import android.text.input.InputType
+import android.text.InputType
 import android.util.Size
 import android.view.KeyEvent
 import android.view.View
@@ -509,14 +509,14 @@ class ZenithImeService : ZenithCoreService() {
         numericMode.value = fieldClass == InputType.TYPE_CLASS_PHONE || fieldClass == InputType.TYPE_CLASS_NUMBER
         // Contact suggestions are opt-in; the names are read once, on device, and
         // only while the setting is on (the query itself re-checks the permission).
-        if (userSettings.contactSuggestions && contactNames == null) {
+        if (latestSettings.contactSuggestions && contactNames == null) {
             applicationScope.launch { contactNames = loadContactNames() }
         }
     }
 
     /** Opt-in contact suggestions: names starting with the word being typed. */
     private fun contactMatches(typed: String): List<String> {
-        if (!userSettings.contactSuggestions || typed.isBlank()) return emptyList()
+        if (!latestSettings.contactSuggestions || typed.isBlank()) return emptyList()
         val names = contactNames ?: return emptyList()
         return names
             .asSequence()
