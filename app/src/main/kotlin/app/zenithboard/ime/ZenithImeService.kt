@@ -49,6 +49,7 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import app.zenithboard.ZenithApplication
 import app.zenithboard.clipboard.ClipboardHistory
 import app.zenithboard.core.command.CommandRegistry
 import app.zenithboard.core.command.HackerModeController
@@ -218,6 +219,28 @@ class ZenithImeService : ZenithCoreService() {
     /** The latest settings snapshot, kept so voice routing never blocks on a collect. */
     private var latestSettings by mutableStateOf(UserSettings())
 
+    /**
+     * Puts the view-tree owners where *any* view in the IME window finds them.
+     *
+     * On some devices (seen on a Xiaomi, Android 11) the framework wraps the input
+     * view in an internal panel — its view id shows up as `parentPanel` — and a view
+     * attached there asks for the lifecycle owner starting from that panel, walking
+     * only *upwards*. A tag that lives only on our ComposeView is below it and never
+     * seen, and the attach dies with "ViewTreeLifecycleOwner not found". Tagging the
+     * window decor (and the container) covers every subtree in the window.
+     */
+    private fun ensureViewTreeOwners() {
+        val owner = viewOwner ?: return
+        val targets = listOfNotNull(window?.decorView, inlineStrip)
+        for (target in targets) {
+            runCatching {
+                target.setViewTreeLifecycleOwner(owner)
+                target.setViewTreeViewModelStoreOwner(owner)
+                target.setViewTreeSavedStateRegistryOwner(owner)
+            }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         // Dictionaries (bundled, packs, imported), the emoji index and the frame watch
@@ -255,20 +278,25 @@ class ZenithImeService : ZenithCoreService() {
             inlineStrip = strip
             container.addView(strip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             container.addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            ensureViewTreeOwners()
             container
         }.getOrElse { failure ->
             PrivacyGuard.logThrowable(TAG, "input view creation failed", failure)
-            ComposeView(this).apply {
-                viewOwner = InputViewLifecycleOwner(this)
-                setContent {
-                    Text(
-                        text = "ZenithBoard could not open the keyboard on this device. " +
-                            "Open the app to copy the crash report.",
-                        color = androidx.compose.ui.graphics.Color(0xFFB00020),
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    )
+            ZenithApplication.recordCrash("input-view-creation", failure)
+            val fallback =
+                ComposeView(this).apply {
+                    viewOwner = InputViewLifecycleOwner(this)
+                    setContent {
+                        Text(
+                            text = "ZenithBoard could not open the keyboard on this device. " +
+                                "Open the app to copy the crash report.",
+                            color = androidx.compose.ui.graphics.Color(0xFFB00020),
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        )
+                    }
                 }
-            }
+            ensureViewTreeOwners()
+            fallback
         }
     }
 
@@ -431,6 +459,7 @@ class ZenithImeService : ZenithCoreService() {
                 }
             }.getOrElse {
                 PrivacyGuard.logThrowable(TAG, "controller creation failed; rebuilding", it)
+                ZenithApplication.recordCrash("controller-creation", it)
                 // The rebuild gets the same guard: a device where creation fails twice
                 // gets a null controller (plain service, no typing) instead of a crash.
                 runCatching {
@@ -442,6 +471,7 @@ class ZenithImeService : ZenithCoreService() {
                     }
                 }.getOrElse { second ->
                     PrivacyGuard.logThrowable(TAG, "controller rebuild failed", second)
+                    ZenithApplication.recordCrash("controller-rebuild", second)
                     null
                 }
             }
@@ -454,6 +484,9 @@ class ZenithImeService : ZenithCoreService() {
         restarting: Boolean,
     ) {
         super.onStartInputView(info, restarting)
+        // The window may have been rebuilt since the input view was created; put the
+        // owners back on the current decor right before the keyboard is shown.
+        ensureViewTreeOwners()
         processPendingOcr()
     }
 

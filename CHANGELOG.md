@@ -3,6 +3,30 @@
 All notable changes to ZenithBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.12.2] - 2026-12-21
+
+### Fixed
+
+- **Keyboard crash on Xiaomi (Android 11), from the field trace:**
+  `IllegalStateException: ViewTreeLifecycleOwner not found from
+  LinearLayout{… parentPanel}` while the input view attaches. Some devices wrap
+  our input view in an internal panel, and a view attached there looks for the
+  lifecycle owner *upwards* from that panel — the tags we set on our own
+  ComposeView sit below it and are never seen. The view-tree owners (lifecycle,
+  view-model store, saved state) are now also set on the window decor and the
+  input container before every show, so every subtree in the IME window finds
+  them.
+- **Guarded IME faults now leave a trace.** Caught failures (input-view
+  creation, controller build) append to the same crash report the setup screen
+  offers for copying, instead of vanishing into the debug-only log.
+
+### Changed
+
+- **CI covers the field configuration.** The emulator gate now runs on API 29
+  *and* API 30, and installs the release APK downloaded from the build job
+  (the previous run silently fell back to debug, because this job never had
+  the release outputs on disk).
+
 ## [2.12.1] - 2026-12-20
 
 ### Fixed

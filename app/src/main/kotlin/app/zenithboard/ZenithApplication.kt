@@ -45,27 +45,7 @@ class ZenithApplication : Application(), ImageLoaderFactory {
     private fun installCrashRecorder() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            runCatching {
-                val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
-                val report =
-                    buildString {
-                        appendLine("time=$stamp")
-                        appendLine(
-                            "device=${Build.MANUFACTURER} ${Build.MODEL} " +
-                                "android=${Build.VERSION.SDK_INT} abi=${Build.SUPPORTED_ABIS.firstOrNull()}",
-                        )
-                        appendLine("thread=${thread.name}")
-                        appendLine(throwable.toString())
-                        throwable.stackTrace.forEach { appendLine("    at $it") }
-                        var cause = throwable.cause
-                        while (cause != null) {
-                            appendLine("caused by: $cause")
-                            cause.stackTrace.take(12).forEach { appendLine("    at $it") }
-                            cause = cause.cause
-                        }
-                    }
-                File(filesDir, LAST_CRASH_FILE).appendText(report + "\n--------\n")
-            }
+            recordCrash("uncaught/${thread.name}", throwable)
             previous?.uncaughtException(thread, throwable)
         }
     }
@@ -95,7 +75,40 @@ class ZenithApplication : Application(), ImageLoaderFactory {
             .build()
 
     companion object {
-        /** Where [installCrashRecorder] leaves the last trace; the setup screen reads it. */
+        /** Where crash reports are left for the setup screen's copy dialog. */
         const val LAST_CRASH_FILE = "last_crash.log"
+
+        /**
+         * Appends one failure (uncaught, or caught on a guarded IME path) to
+         * [LAST_CRASH_FILE]. The keyboard calls this for faults it survived, so a
+         * degradation that never killed the process still leaves a trace the field
+         * can send back — the report keeps the newest few entries only.
+         */
+        fun recordCrash(tag: String, throwable: Throwable) {
+            runCatching {
+                val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+                val report =
+                    buildString {
+                        appendLine("time=$stamp")
+                        appendLine(
+                            "device=${Build.MANUFACTURER} ${Build.MODEL} " +
+                                "android=${Build.VERSION.SDK_INT} abi=${Build.SUPPORTED_ABIS.firstOrNull()}",
+                        )
+                        appendLine("tag=$tag")
+                        appendLine(throwable.toString())
+                        throwable.stackTrace.forEach { appendLine("    at $it") }
+                        var cause = throwable.cause
+                        while (cause != null) {
+                            appendLine("caused by: $cause")
+                            cause.stackTrace.take(12).forEach { appendLine("    at $it") }
+                            cause = cause.cause
+                        }
+                    }
+                val file = File(filesDir, LAST_CRASH_FILE)
+                val existing = file.takeIf { it.exists() }?.readText().orEmpty()
+                val merged = report + "\n--------\n" + existing
+                file.writeText(merged.lines().take(600).joinToString("\n"))
+            }
+        }
     }
 }
