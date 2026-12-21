@@ -134,6 +134,30 @@ class SettingsRepository
             store.edit { it[Keys.CONTACT_SUGGESTIONS] = enabled }
         }
 
+        suspend fun setAutoCapitalize(enabled: Boolean) {
+            store.edit { it[Keys.AUTO_CAPITALIZE] = enabled }
+        }
+
+        suspend fun setSuggestionsEnabled(enabled: Boolean) {
+            store.edit { it[Keys.SUGGESTIONS_ENABLED] = enabled }
+        }
+
+        suspend fun setNextWordSuggestions(enabled: Boolean) {
+            store.edit { it[Keys.NEXT_WORD_SUGGESTIONS] = enabled }
+        }
+
+        suspend fun setTextToEmoji(enabled: Boolean) {
+            store.edit { it[Keys.TEXT_TO_EMOJI] = enabled }
+        }
+
+        suspend fun setEmojiSize(size: Float) {
+            store.edit { it[Keys.EMOJI_SIZE] = size.coerceIn(0.7f, 1.6f) }
+        }
+
+        suspend fun setLanguageSwitchKey(enabled: Boolean) {
+            store.edit { it[Keys.LANGUAGE_SWITCH_KEY] = enabled }
+        }
+
         /** The whole configuration as portable JSON — the "Backup settings" file. */
         suspend fun exportSettings(): String = SettingsBackup.toJson(current())
 
@@ -219,7 +243,18 @@ class SettingsRepository
             }
         }
 
-        private suspend fun Preferences.toSettings(): UserSettings {
+        private suspend fun Preferences.toSettings(): UserSettings =
+            toCoreSettings().copy(
+                autoCapitalize = this[Keys.AUTO_CAPITALIZE] ?: true,
+                suggestionsEnabled = this[Keys.SUGGESTIONS_ENABLED] ?: true,
+                nextWordSuggestions = this[Keys.NEXT_WORD_SUGGESTIONS] ?: true,
+                textToEmoji = this[Keys.TEXT_TO_EMOJI] ?: true,
+                emojiSize = this[Keys.EMOJI_SIZE] ?: 1f,
+                languageSwitchKey = this[Keys.LANGUAGE_SWITCH_KEY] ?: true,
+            )
+
+        /** The bulk of the mapping; the six newest fields live in [toSettings]. */
+        private suspend fun Preferences.toCoreSettings(): UserSettings {
             val proxy = this[Keys.PROXY_URL]
             return UserSettings(
                 themePresetId = this[Keys.THEME_PRESET] ?: ThemePresets.DEFAULT_ID,
@@ -317,6 +352,12 @@ class SettingsRepository
             val SPLIT_FRACTION = floatPreferencesKey("split_fraction")
             val KEY_GAP_SCALE = floatPreferencesKey("key_gap_scale")
             val CONTACT_SUGGESTIONS = booleanPreferencesKey("contact_suggestions")
+            val AUTO_CAPITALIZE = booleanPreferencesKey("auto_capitalize")
+            val SUGGESTIONS_ENABLED = booleanPreferencesKey("suggestions_enabled")
+            val NEXT_WORD_SUGGESTIONS = booleanPreferencesKey("next_word_suggestions")
+            val TEXT_TO_EMOJI = booleanPreferencesKey("text_to_emoji")
+            val EMOJI_SIZE = floatPreferencesKey("emoji_size")
+            val LANGUAGE_SWITCH_KEY = booleanPreferencesKey("language_switch_key")
         }
     }
 

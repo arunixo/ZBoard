@@ -14,6 +14,7 @@ import app.zenithboard.core.layout.RowDefinition
  */
 object CommandKeys {
     const val SHIFT = "\u0001shift"
+    const val LANGUAGE = "\u0001language"
     const val BACKSPACE = "\u0001backspace"
     const val SYMBOLS = "\u0001symbols"
     const val ENTER = "\u0001enter"
@@ -27,10 +28,11 @@ object CommandKeys {
 }
 
 /** What a key does; derived from its label. */
-enum class KeyKind { CHARACTER, SHIFT, BACKSPACE, SYMBOLS, ENTER, SPACE, ESC, TAB, CTRL, ALT, FN, PALETTE }
+enum class KeyKind { CHARACTER, SHIFT, LANGUAGE, BACKSPACE, SYMBOLS, ENTER, SPACE, ESC, TAB, CTRL, ALT, FN, PALETTE }
 
 fun KeyDefinition.kind(): KeyKind = when (main) {
     CommandKeys.SHIFT -> KeyKind.SHIFT
+    CommandKeys.LANGUAGE -> KeyKind.LANGUAGE
     CommandKeys.BACKSPACE -> KeyKind.BACKSPACE
     CommandKeys.SYMBOLS -> KeyKind.SYMBOLS
     CommandKeys.ENTER -> KeyKind.ENTER
@@ -92,7 +94,7 @@ object BuiltinLayouts {
  * backspace on their last row, the symbol page keeps backspace only, and the bottom row
  * (`?123`, comma, space, period, enter) is appended in both cases.
  */
-fun rowsForPage(pack: LanguagePack, symbolsPage: Boolean): List<RowDefinition> {
+fun rowsForPage(pack: LanguagePack, symbolsPage: Boolean, showLanguageKey: Boolean = false): List<RowDefinition> {
     val body = if (symbolsPage) pack.symbolRows else pack.letterRows
     val lastRow = body.last()
     val withBackspace = lastRow.copy(
@@ -100,19 +102,24 @@ fun rowsForPage(pack: LanguagePack, symbolsPage: Boolean): List<RowDefinition> {
             lastRow.keys +
             listOf(KeyDefinition(CommandKeys.BACKSPACE, weight = FUNCTION_KEY_WEIGHT)),
     )
-    return body.dropLast(1) + withBackspace + bottomRow(pack)
+    return body.dropLast(1) + withBackspace + bottomRow(pack, showLanguageKey)
 }
 
-/** `,` and `.` come from the pack; the other three keys are owned by the keyboard itself. */
-internal fun bottomRow(pack: LanguagePack): RowDefinition = RowDefinition(
-    listOf(
-        KeyDefinition(CommandKeys.SYMBOLS, weight = 1.3f),
-        KeyDefinition(pack.bottomRow.leadingKey, weight = 1.0f),
-        KeyDefinition(CommandKeys.SPACE, weight = 4.6f),
-        KeyDefinition(pack.bottomRow.trailingKey, weight = 1.0f),
-        KeyDefinition(CommandKeys.ENTER, weight = 1.5f),
-    ),
-)
+/**
+ * `,` and `.` come from the pack; the rest is owned by the keyboard itself. With more
+ * than one language installed a globe key sits between123 and the comma — the switch
+ * back to English that Gboard users expect.
+ */
+internal fun bottomRow(pack: LanguagePack, showLanguageKey: Boolean = false): RowDefinition {
+    val keys = ArrayList<KeyDefinition>(6)
+    keys.add(KeyDefinition(CommandKeys.SYMBOLS, weight = 1.2f))
+    if (showLanguageKey) keys.add(KeyDefinition(CommandKeys.LANGUAGE, weight = 1.0f))
+    keys.add(KeyDefinition(pack.bottomRow.leadingKey, weight = 1.0f))
+    keys.add(KeyDefinition(CommandKeys.SPACE, weight = 4.4f))
+    keys.add(KeyDefinition(pack.bottomRow.trailingKey, weight = 1.0f))
+    keys.add(KeyDefinition(CommandKeys.ENTER, weight = 1.4f))
+    return RowDefinition(keys)
+}
 
 /**
  * Prepends the number row when the setting is on. The pack's own [LanguagePack.digitRow]

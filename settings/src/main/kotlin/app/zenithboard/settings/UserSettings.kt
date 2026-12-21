@@ -62,6 +62,18 @@ data class UserSettings(
     val keyGapScale: Float = 1f,
     /** Offer contact names in the suggestion strip (needs READ_CONTACTS). */
     val contactSuggestions: Boolean = false,
+    /** Capitalise the first word of each sentence. */
+    val autoCapitalize: Boolean = true,
+    /** Show the word-suggestion strip at all. */
+    val suggestionsEnabled: Boolean = true,
+    /** Use the previous words as context for next-word suggestions. */
+    val nextWordSuggestions: Boolean = true,
+    /** Offer related emoji in the strip while typing (text-to-emoji). */
+    val textToEmoji: Boolean = true,
+    /** Emoji grid cell size multiplier;1.0 is the shipped44 dp. */
+    val emojiSize: Float = 1f,
+    /** Show the globe key that cycles installed languages (needs >1 pack). */
+    val languageSwitchKey: Boolean = true,
 ) {
     val isProxyConfigured: Boolean
         get() = !proxyUrl.isNullOrBlank()
@@ -69,7 +81,9 @@ data class UserSettings(
 
 /** Identifiers of the bundled theme presets; the definitions themselves live in :core. */
 object ThemePresets {
-    const val DEFAULT_ID = "stock_light"
+    /** Follows the system light/dark setting — Gboard's "System auto". */
+    const val DEFAULT_ID = "system_auto"
+    const val SYSTEM_AUTO_ID = "system_auto"
 }
 
 /** Identifiers of the bundled icon packs (implemented in :ui). */

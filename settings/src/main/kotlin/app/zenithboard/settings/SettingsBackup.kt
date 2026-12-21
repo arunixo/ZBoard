@@ -50,6 +50,12 @@ object SettingsBackup {
                 put("splitFraction", JsonValue.Num(settings.splitFraction.toString()))
                 put("keyGapScale", JsonValue.Num(settings.keyGapScale.toString()))
                 put("contactSuggestions", JsonValue.Bool(settings.contactSuggestions))
+                put("autoCapitalize", JsonValue.Bool(settings.autoCapitalize))
+                put("suggestionsEnabled", JsonValue.Bool(settings.suggestionsEnabled))
+                put("nextWordSuggestions", JsonValue.Bool(settings.nextWordSuggestions))
+                put("textToEmoji", JsonValue.Bool(settings.textToEmoji))
+                put("emojiSize", JsonValue.Num(settings.emojiSize.toString()))
+                put("languageSwitchKey", JsonValue.Bool(settings.languageSwitchKey))
             }
         return MiniJson.write(JsonValue.Obj(fields))
     }
@@ -114,6 +120,12 @@ object SettingsBackup {
             splitFraction = floatOf("splitFraction", defaults.splitFraction).coerceIn(0.3f, 0.7f),
             keyGapScale = floatOf("keyGapScale", defaults.keyGapScale),
             contactSuggestions = root.optBool("contactSuggestions", defaults.contactSuggestions),
+            autoCapitalize = root.optBool("autoCapitalize", defaults.autoCapitalize),
+            suggestionsEnabled = root.optBool("suggestionsEnabled", defaults.suggestionsEnabled),
+            nextWordSuggestions = root.optBool("nextWordSuggestions", defaults.nextWordSuggestions),
+            textToEmoji = root.optBool("textToEmoji", defaults.textToEmoji),
+            emojiSize = floatOf("emojiSize", defaults.emojiSize),
+            languageSwitchKey = root.optBool("languageSwitchKey", defaults.languageSwitchKey),
         )
     }
 

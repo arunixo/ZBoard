@@ -76,6 +76,7 @@ fun MediaPanel(
     iconPack: IconPack,
     onAction: (KeyboardAction) -> Unit,
     modifier: Modifier = Modifier,
+    emojiCellDp: Float = 44f,
 ) {
     Column(
         modifier = modifier
@@ -84,7 +85,7 @@ fun MediaPanel(
             .background(colors.panelBackground.toColor()),
     ) {
         when (kind) {
-            MediaKind.EMOJI -> EmojiPicker(colors, iconPack, onAction)
+            MediaKind.EMOJI -> EmojiPicker(colors, iconPack, onAction, emojiCellDp)
             else -> MediaGrid(kind, repository, fieldIncognito, colors, iconPack, onAction)
         }
     }
@@ -272,7 +273,12 @@ private fun SearchField(query: String, colors: KeyboardColors, placeholder: Stri
 }
 
 @Composable
-private fun EmojiPicker(colors: KeyboardColors, iconPack: IconPack, onAction: (KeyboardAction) -> Unit) {
+private fun EmojiPicker(
+    colors: KeyboardColors,
+    iconPack: IconPack,
+    onAction: (KeyboardAction) -> Unit,
+    emojiCellDp: Float = 44f,
+) {
     var query by remember { mutableStateOf("") }
     var tone by remember { mutableStateOf(SkinTone.DEFAULT) }
     val index = remember { EmojiSearchIndex() }
@@ -305,7 +311,7 @@ private fun EmojiPicker(colors: KeyboardColors, iconPack: IconPack, onAction: (K
         }
     }
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(44.dp),
+        columns = GridCells.Adaptive(emojiCellDp.dp),
         modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
     ) {
         items(items, key = { it.id }) { item ->

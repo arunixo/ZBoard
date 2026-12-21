@@ -32,12 +32,20 @@ class ThemeManager
          * light or dark variant of a derived palette.
          */
         fun resolve(settings: UserSettings, wallpaperAccent: Long? = null, dark: Boolean = false): ResolvedTheme {
-            val preset = ThemePresets.byId(settings.themePresetId) ?: ThemePresets.STOCK_LIGHT
+            // "System auto" (the default) picks the stock variant that matches the
+            // system's night mode, exactly like Gboard's first theme tile.
+            val effectiveId =
+                if (settings.themePresetId == app.zenithboard.settings.ThemePresets.SYSTEM_AUTO_ID) {
+                    if (dark) "stock_dark" else "stock_light"
+                } else {
+                    settings.themePresetId
+                }
+            val preset = ThemePresets.byId(effectiveId) ?: ThemePresets.STOCK_LIGHT
             val custom = settings.customThemeJson?.let { runCatching { ThemeParser.parse(it, preset) }.getOrNull() }
             var theme = custom ?: preset
             var source = when {
                 custom != null -> ThemeSource.CUSTOM_THEME
-                ThemePresets.byId(settings.themePresetId) == null -> ThemeSource.STOCK
+                ThemePresets.byId(effectiveId) == null -> ThemeSource.STOCK
                 else -> ThemeSource.PRESET
             }
 

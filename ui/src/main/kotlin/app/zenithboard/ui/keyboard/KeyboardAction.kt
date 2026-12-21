@@ -48,6 +48,9 @@ sealed interface KeyboardAction {
     /** Switch between the letter page and the symbol page. */
     data object ToggleSymbols : KeyboardAction
 
+    /** Cycle to the next installed language pack (the globe key). */
+    data object SwitchLanguage : KeyboardAction
+
     data object Enter : KeyboardAction
 
     /** Move the cursor by [steps] characters (negative to the left) while dragging on the space bar. */

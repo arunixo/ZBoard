@@ -37,6 +37,10 @@ class PackInstaller
             runCatching { engine.installDictionary(FileDictionarySource(importedDictionary)) }
         }
 
+        /** Every pack the globe key can cycle through, bundled English first. */
+        suspend fun installedPackIds(): List<String> =
+            listOf(BUILTIN_ID) + manager.installedPacks().map { it.id }
+
         /** The active pack's layout, or null for the bundled English layout. */
         suspend fun activePack(): LanguagePack? {
             val id = settings.current().activeLanguagePackId

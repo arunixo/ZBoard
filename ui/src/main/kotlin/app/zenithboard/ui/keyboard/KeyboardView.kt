@@ -78,12 +78,14 @@ import app.zenithboard.ui.theme.toColor
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 
-private val StripHeight = 44.dp
-private val KeyHeight = 72.dp
-private val KeyGap = 6.dp
-private val RowGap = 7.dp
+// Gboard's measured geometry (18.8.4, h720dp bucket):48dp keys,54dp on tall
+// phones — our old72dp keys made the board half again as tall as Gboard's.
+private val StripHeight = 48.dp
+private val KeyHeight = 54.dp
+private val KeyGap = 5.dp
+private val RowGap = 5.dp
 private val SidePadding = 4.dp
-private val KeyCornerRadius = 12.dp
+private val KeyCornerRadius = 8.dp
 
 /** The empty channel between the two halves of a split keyboard. */
 private val SplitGap = 30.dp
@@ -158,6 +160,8 @@ fun KeyboardView(
     // Phone / number fields: the letter keys become a dial pad (see [dialpadRows]).
     numericMode: Boolean = false,
     numericPhone: Boolean = false,
+    // The globe key (only meaningful with more than one pack installed).
+    languageSwitchKey: Boolean = false,
 ) {
     val colors = theme.colors
     val iconPack = remember(theme.iconPackId) { IconPacks.byId(theme.iconPackId) }
@@ -222,6 +226,7 @@ fun KeyboardView(
                     onSplitFractionChange,
                     numericMode,
                     numericPhone,
+                    languageSwitchKey,
                 )
         }
     }
@@ -246,13 +251,14 @@ private fun KeyAreaDock(
     onSplitFractionChange: (Float) -> Unit,
     numericMode: Boolean,
     numericPhone: Boolean,
+    languageSwitchKey: Boolean,
 ) {
     if (state.oneHanded == OneHandedSide.NONE) {
         CompositionLocalProvider(LocalKeyTextScale provides textScale) {
             KeyArea(
                 colors, iconPack, state, pack, onAction, animationsEnabled,
                 numberRow, glideEnabled, keyHeightScale, splitEnabled, splitFraction, keyGapScale, onSplitFractionChange,
-                numericMode, numericPhone,
+                numericMode, numericPhone, languageSwitchKey,
             )
         }
         return
@@ -264,7 +270,7 @@ private fun KeyAreaDock(
                 KeyArea(
                     colors, iconPack, state, pack, onAction, animationsEnabled,
                     numberRow, glideEnabled, keyHeightScale, splitEnabled, splitFraction, keyGapScale, onSplitFractionChange,
-                    numericMode, numericPhone,
+                    numericMode, numericPhone, languageSwitchKey,
                 )
             }
         }
@@ -458,13 +464,19 @@ private fun KeyArea(
     onSplitFractionChange: (Float) -> Unit,
     numericMode: Boolean,
     numericPhone: Boolean,
+    languageSwitchKey: Boolean,
 ) {
     val rows =
-        remember(state.hackerMode, state.symbolsPage, pack, numberRow, numericMode, numericPhone) {
+        remember(state.hackerMode, state.symbolsPage, pack, numberRow, numericMode, numericPhone, languageSwitchKey) {
             when {
                 numericMode -> dialpadRows(numericPhone)
                 state.hackerMode -> HackerLayoutProvider.rowsForPage(state.symbolsPage)
-                else -> withDigitRow(rowsForPage(pack, state.symbolsPage), pack, numberRow && !state.symbolsPage)
+                else ->
+                    withDigitRow(
+                        rowsForPage(pack, state.symbolsPage, languageSwitchKey),
+                        pack,
+                        numberRow && !state.symbolsPage,
+                    )
             }
         }
     val keyHeight = KeyHeight * keyHeightScale
@@ -700,6 +712,7 @@ internal fun keyTapAction(key: KeyDefinition, shiftOn: Boolean): KeyboardAction 
     KeyKind.CHARACTER -> KeyboardAction.Type(if (shiftOn) key.shift ?: key.main.uppercase() else key.main)
     KeyKind.SHIFT -> KeyboardAction.Shift
     KeyKind.BACKSPACE -> KeyboardAction.Backspace
+    KeyKind.LANGUAGE -> KeyboardAction.SwitchLanguage
     KeyKind.SYMBOLS -> KeyboardAction.ToggleSymbols
     KeyKind.ENTER -> KeyboardAction.Enter
     KeyKind.SPACE -> KeyboardAction.Type(" ")
@@ -884,6 +897,7 @@ private fun KeyCapContent(
             iconPack = iconPack,
         )
 
+        KeyKind.LANGUAGE -> KeyIcon(KeyboardIcon.LANGUAGE, ink, iconPack)
         KeyKind.BACKSPACE -> KeyIcon(KeyboardIcon.BACKSPACE, ink, iconPack)
         KeyKind.ENTER -> KeyIcon(KeyboardIcon.ENTER, ink, iconPack)
         KeyKind.SYMBOLS -> Text(if (symbolsPage) "ABC" else "?123", color = ink, fontSize = 15.sp * LocalKeyTextScale.current)

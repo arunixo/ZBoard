@@ -91,6 +91,18 @@ class SettingsViewModel
 
         fun setContactSuggestions(enabled: Boolean) = viewModelScope.launch { repository.setContactSuggestions(enabled) }
 
+        fun setAutoCapitalize(enabled: Boolean) = viewModelScope.launch { repository.setAutoCapitalize(enabled) }
+
+        fun setSuggestionsEnabled(enabled: Boolean) = viewModelScope.launch { repository.setSuggestionsEnabled(enabled) }
+
+        fun setNextWordSuggestions(enabled: Boolean) = viewModelScope.launch { repository.setNextWordSuggestions(enabled) }
+
+        fun setTextToEmoji(enabled: Boolean) = viewModelScope.launch { repository.setTextToEmoji(enabled) }
+
+        fun setEmojiSize(size: Float) = viewModelScope.launch { repository.setEmojiSize(size) }
+
+        fun setLanguageSwitchKey(enabled: Boolean) = viewModelScope.launch { repository.setLanguageSwitchKey(enabled) }
+
         /** The backup file body; run from a settings-screen coroutine. */
         suspend fun exportSettings(): String = repository.exportSettings()
 
@@ -113,7 +125,8 @@ class SettingsViewModel
         companion object {
             const val CUSTOM_THEME_ID = "custom"
             val THEME_CHOICES: List<Pair<String, String>> =
-                listOf(CUSTOM_THEME_ID to "Custom") + ThemePresets.ALL.map { it.id to it.name }
+                listOf("system_auto" to "System auto", CUSTOM_THEME_ID to "Custom") +
+                    ThemePresets.ALL.map { it.id to it.name }
             val ICON_PACK_CHOICES: List<Pair<String, String>> =
                 listOf(IconPackIds.DEFAULT to "Outline", IconPackIds.FILLED to "Filled")
             val ONE_HANDED_CHOICES: List<Pair<String, OneHandedSide>> =

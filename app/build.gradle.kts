@@ -30,8 +30,8 @@ android {
         applicationId = "app.zenithboard"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21
-        versionName = "2.14.0"
+        versionCode = 22
+        versionName = "2.15.0"
     }
 
     signingConfigs {

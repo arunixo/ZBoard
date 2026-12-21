@@ -470,6 +470,7 @@ class ZenithImeService : ZenithCoreService() {
                     created.onAiWriting = { action -> runAiWriting(action) }
                     created.onCameraOcr = { runCameraOcr() }
                     created.contactSuggest = { typed -> contactMatches(typed) }
+                    created.onLanguageSwitch = { switchLanguagePack() }
                 }
             }.getOrElse {
                 PrivacyGuard.logThrowable(TAG, "controller creation failed; rebuilding", it)
@@ -483,6 +484,7 @@ class ZenithImeService : ZenithCoreService() {
                         created.onAiWriting = { action -> runAiWriting(action) }
                         created.onCameraOcr = { runCameraOcr() }
                         created.contactSuggest = { typed -> contactMatches(typed) }
+                        created.onLanguageSwitch = { switchLanguagePack() }
                     }
                 }.getOrElse { second ->
                     PrivacyGuard.logThrowable(TAG, "controller rebuild failed", second)
@@ -511,6 +513,51 @@ class ZenithImeService : ZenithCoreService() {
         // only while the setting is on (the query itself re-checks the permission).
         if (latestSettings.contactSuggestions && contactNames == null) {
             applicationScope.launch { contactNames = loadContactNames() }
+        }
+    }
+
+    /** True while the system is in night mode ("System auto" theme follows it). */
+    private fun isSystemDark(): Boolean =
+        (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+    /**
+     * Mirrors the correction switches onto the bound controller, so Preferences
+     * changes take effect on the next keystroke without rebinding the field.
+     */
+    @Composable
+    private fun SyncCorrectionSettings(current: KeyboardController?, userSettings: UserSettings) {
+        LaunchedEffect(
+            current,
+            userSettings.autoCapitalize,
+            userSettings.suggestionsEnabled,
+            userSettings.nextWordSuggestions,
+            userSettings.textToEmoji,
+        ) {
+            current?.let { bound ->
+                bound.autoCapitalizeEnabled = userSettings.autoCapitalize
+                bound.suggestionsEnabled = userSettings.suggestionsEnabled
+                bound.nextWordContext = userSettings.nextWordSuggestions
+                bound.textToEmoji = userSettings.textToEmoji
+            }
+        }
+    }
+
+    /**
+     * The globe key: steps to the next installed pack (bundled English first), so a
+     * Bengali user is one tap back from English — Gboard's language-switch behaviour.
+     */
+    private fun switchLanguagePack() {
+        applicationScope.launch {
+            runCatching {
+                val ids = packInstaller.installedPackIds()
+                if (ids.size < 2) return@runCatching
+                val current = settings.current().activeLanguagePackId
+                val next = ids[(ids.indexOf(current).coerceAtLeast(0) + 1) % ids.size]
+                settings.setActiveLanguagePack(next)
+            }.onFailure {
+                PrivacyGuard.logThrowable(TAG, "language switch failed", it)
+            }
         }
     }
 
@@ -811,17 +858,22 @@ class ZenithImeService : ZenithCoreService() {
         val current = controller
         val userSettings by settings.settings.collectAsState(initial = UserSettings())
         val accent by produceState<Long?>(initialValue = null) { value = WallpaperAccent.of(this@ZenithImeService) }
-        val theme = themeManager.resolve(userSettings, accent)
+        val theme = themeManager.resolve(userSettings, accent, isSystemDark())
         val keyboard = current?.state?.collectAsState()?.value ?: KeyboardUiState()
         val voiceState by pipeline.state.collectAsState()
         val level by pipeline.level.collectAsState()
         val animationsOn by optimizer.animationsEnabled.collectAsState()
+        // The globe key only appears when there is somewhere to go.
+        val multiPack by produceState(false) {
+            value = runCatching { packInstaller.installedPackIds().size > 1 }.getOrDefault(false)
+        }
         val pack by produceState<LanguagePack?>(initialValue = null, userSettings.activeLanguagePackId) {
             // A pack that will not parse must fall back to the built-in layout, never
             // take the whole keyboard down on the first frame.
             value = runCatching { packInstaller.activePack() }.getOrNull()
         }
 
+        SyncCorrectionSettings(current, userSettings)
         LaunchedEffect(current, userSettings.developerMode, userSettings.oneHanded, userSettings.hapticsEnabled) {
             // The mode state machine owns the switches; the controller only draws them.
             hackerMode.restore(userSettings.developerMode, userSettings.oneHanded)
@@ -874,6 +926,7 @@ class ZenithImeService : ZenithCoreService() {
                             colors = theme.colors,
                             iconPack = IconPacks.byId(theme.iconPackId),
                             onAction = { action -> dispatchAction(current, action) },
+                            emojiCellDp = 44f * userSettings.emojiSize,
                         )
                     }
                 },
@@ -891,6 +944,7 @@ class ZenithImeService : ZenithCoreService() {
                 },
                 numericMode = numericMode.value,
                 numericPhone = numericPhone.value,
+                languageSwitchKey = multiPack && userSettings.languageSwitchKey,
             )
             VoiceLayer(
                 outcome = voiceState,

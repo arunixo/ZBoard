@@ -3,6 +3,7 @@ package app.zenithboard.settings.ui
 import android.content.Context
 import android.content.Intent
 import android.provider.OpenableColumns
+import android.provider.UserDictionary
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -32,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -96,12 +98,13 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             // theme, privacy, advanced.
             LanguagesSection(context)
             PreferencesSection(current, viewModel, context)
-            GlideSection(current, viewModel)
-            TextCorrectionSection(current, viewModel)
-            VoiceSection(current, viewModel)
-            TranslationSection(current, viewModel)
-            EmojiSection(current, viewModel)
             AppearanceSection(current, viewModel) { showThemeStore = true }
+            CorrectionsSection(current, viewModel)
+            GlideSection(current, viewModel)
+            VoiceSection(current, viewModel)
+            DictionarySection()
+            EmojiSection(current, viewModel)
+            TranslationSection(current, viewModel)
             PrivacySection(current, viewModel)
             AdvancedSection(current, viewModel)
             Spacer(Modifier.height(24.dp))
@@ -254,6 +257,13 @@ private fun PreferencesSection(current: UserSettings, viewModel: SettingsViewMod
     ) {
         viewModel.setNumberRow(it)
     }
+    SwitchRow(
+        "Language switch key",
+        "Show the globe key that jumps between installed languages.",
+        current.languageSwitchKey,
+    ) {
+        viewModel.setLanguageSwitchKey(it)
+    }
     ChoiceRow("One-handed", SettingsViewModel.ONE_HANDED_CHOICES, current.oneHanded) {
         viewModel.setOneHanded(it)
     }
@@ -393,22 +403,44 @@ private fun ScaleRow(
 }
 
 /**
- * Text correction, in Gboard's serial position (after Glide typing, before Voice
- * typing). The one switch here needs a runtime permission, so enabling it asks
- * for contacts access first and only records the setting when access is granted;
- * nothing is ever uploaded — see `ZenithImeService.loadContactNames`.
+ * "Corrections and suggestions" — Gboard's serial position (Theme, then this,
+ * then Glide typing). Every switch here is wired to the engine; the contact one
+ * additionally needs a runtime permission, so enabling it asks for contacts
+ * access first and only records the setting when access is granted; nothing is
+ * ever uploaded — see `ZenithImeService.loadContactNames`.
  */
 @Composable
-private fun TextCorrectionSection(current: UserSettings, viewModel: SettingsViewModel) {
-    SectionTitle("Text correction")
+private fun CorrectionsSection(current: UserSettings, viewModel: SettingsViewModel) {
+    SectionTitle("Corrections and suggestions")
+    SwitchRow(
+        "Auto-capitalisation",
+        "Capitalise the first word of each sentence while using the on-screen keyboard.",
+        current.autoCapitalize,
+    ) {
+        viewModel.setAutoCapitalize(it)
+    }
+    SwitchRow(
+        "Suggestion strip",
+        "Show word suggestions and access features above the keys.",
+        current.suggestionsEnabled,
+    ) {
+        viewModel.setSuggestionsEnabled(it)
+    }
+    SwitchRow(
+        "Next-word suggestions",
+        "Use previous words as context to suggest what comes next.",
+        current.nextWordSuggestions,
+    ) {
+        viewModel.setNextWordSuggestions(it)
+    }
     val context = LocalContext.current
     val permissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             viewModel.setContactSuggestions(granted)
         }
     SwitchRow(
-        "Contact name suggestions",
-        "Suggest people from your contacts while you type. Names are read on this device only.",
+        "Suggest contacts",
+        "Access information from contacts for suggestions. Names are read on this device only.",
         current.contactSuggestions,
     ) { enable ->
         if (!enable) {
@@ -423,6 +455,59 @@ private fun TextCorrectionSection(current: UserSettings, viewModel: SettingsView
         } else {
             permissionLauncher.launch(android.Manifest.permission.READ_CONTACTS)
         }
+    }
+}
+
+/**
+ * The personal dictionary, read straight from the system provider — the words
+ * the engine learned live there too, so this list is what Gboard's Dictionary
+ * screen shows, minus the per-language folders.
+ */
+@Composable
+private fun DictionarySection() {
+    SectionTitle("Dictionary")
+    val context = LocalContext.current
+    var words by remember { mutableStateOf<List<String>?>(null) }
+    var open by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        words =
+            runCatching {
+                val out = mutableListOf<String>()
+                context.contentResolver
+                    .query(
+                        UserDictionary.Words.CONTENT_URI,
+                        arrayOf(UserDictionary.Words.WORD),
+                        null,
+                        null,
+                        null,
+                    )?.use { cursor ->
+                        while (cursor.moveToNext()) cursor.getString(0)?.takeIf { it.isNotBlank() }?.let(out::add)
+                    }
+                out.distinct().sorted()
+            }.getOrDefault(emptyList())
+    }
+    TextButton(onClick = { open = true }) {
+        Text("Personal dictionary (${words?.size ?: "…"} words) →")
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text("Personal dictionary") },
+            text = {
+                val list = words.orEmpty()
+                if (list.isEmpty()) {
+                    Text("No words yet. Words you type are learned as you go.")
+                } else {
+                    Column {
+                        list.take(40).forEach { word -> Text(word, Modifier.fillMaxWidth().padding(vertical = 6.dp)) }
+                        if (list.size > 40) Text("…and ${list.size - 40} more")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { open = false }) { Text("Close") }
+            },
+        )
     }
 }
 
@@ -456,6 +541,21 @@ private fun TranslationSection(current: UserSettings, viewModel: SettingsViewMod
 @Composable
 private fun EmojiSection(current: UserSettings, viewModel: SettingsViewModel) {
     SectionTitle("Emojis, stickers & GIFs")
+    ScaleRow(
+        title = "Emoji size",
+        detail = "The size and number of emoji shown in a row.",
+        value = current.emojiSize,
+        range = 0.7f..1.6f,
+    ) {
+        viewModel.setEmojiSize(it)
+    }
+    SwitchRow(
+        "Text-to-emoji options",
+        "Replace words with suggested related emoji in one tap.",
+        current.textToEmoji,
+    ) {
+        viewModel.setTextToEmoji(it)
+    }
     KeyField("GIF search key", current.gifApiKey, ApiKeyKind.GIF, viewModel)
 }
 

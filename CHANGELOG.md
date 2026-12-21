@@ -3,6 +3,42 @@
 All notable changes to ZenithBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.15.0] - 2026-12-21
+
+The Gboard-parity round: measured against the user's own Gboard 18.8.4 APK
+(resource analysis:48dp keys,54dp on tall phones,48dp strip,8dp radius) and
+his screenshots of Gboard's settings screens.
+
+### Changed
+
+- **Key geometry now matches Gboard's**: key height72dp → **54dp** (Gboard's
+  h720dp value — the old keys made the board half again as tall as Gboard's),
+  key gap6 → **5dp**, row gap7 → **5dp**, corner radius12 → **8dp**, suggestion
+  strip44 → **48dp**. The Key height slider still scales from the new base.
+- **Default theme = "System auto"** (Gboard's first tile): follows the system
+  light/dark setting instead of always opening light; the dynamic wallpaper
+  palette now also respects night mode. A new "System auto" tile appears first
+  in the theme picker.
+
+### Fixed
+
+- **Language switch (the Bengali trap)**: with more than one pack installed the
+  bottom row now carries a globe key between123 and the comma; one tap cycles
+  to the next pack (bundled English first), so Bengali → English is one key
+  away. Preferences has the Gboard "Language switch key" toggle; the key hides
+  itself when only one pack exists.
+
+### Added
+
+- **"Corrections and suggestions"** section in Gboard's serial position with
+  wired switches: Auto-capitalisation, Suggestion strip, Next-word suggestions,
+  Suggest contacts (permission flow unchanged).
+- **Dictionary section**: the personal dictionary read straight from the system
+  provider, with a word-count entry and a list dialog.
+- **Emojis, stickers and GIFs** gains Gboard's Emoji size slider (grid cells
+  scale live) and the Text-to-emoji switch (gates the related-emoji strip).
+- Settings backup covers all six new fields.
+
 ## [2.14.0] - 2026-12-21
 
 ### Added

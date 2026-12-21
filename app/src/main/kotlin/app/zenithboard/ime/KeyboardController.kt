@@ -80,6 +80,12 @@ class KeyboardController(
      * setting is on; empty while the setting is off or the names are not loaded.
      */
     var contactSuggest: (String) -> List<String> = { emptyList() }
+
+    /** Settings mirrored from the repository whenever the field binds. */
+    var autoCapitalizeEnabled = true
+    var suggestionsEnabled = true
+    var nextWordContext = true
+    var textToEmoji = true
     private var manualShift = false
     private var autoShift = false
 
@@ -108,6 +114,9 @@ class KeyboardController(
 
     /** Set by the input method so the controller can start and stop a voice session. */
     var onVoiceToggle: (() -> Unit)? = null
+
+    /** The globe key: cycles to the next installed language pack. */
+    var onLanguageSwitch: (() -> Unit)? = null
 
     /** Runs a palette command; false keeps the palette open (the device refused). */
     var onCommand: ((id: String, argument: String) -> Boolean)? = null
@@ -223,6 +232,7 @@ class KeyboardController(
         pendingWord.setLength(0)
         previousWord = null
         onVoiceToggle = null
+        onLanguageSwitch = null
         onCommand = null
         onOneHandedChange = null
         onAiWriting = null
@@ -269,6 +279,7 @@ class KeyboardController(
             KeyboardAction.UndoLastEdit -> undoLastEdit()
             is KeyboardAction.Glide -> glideTyping(action.points, action.keyCenters, action.addSpace)
             KeyboardAction.ToggleVoice -> onVoiceToggle?.invoke()
+            KeyboardAction.SwitchLanguage -> onLanguageSwitch?.invoke()
             is KeyboardAction.OpenPanel -> _state.update { it.copy(openPanel = action.kind) }
             KeyboardAction.ClosePanel -> _state.update { it.copy(openPanel = null) }
             is KeyboardAction.InsertMedia -> insertMedia(action.item.title, action.item.fullUrl)
@@ -573,7 +584,7 @@ class KeyboardController(
         val last = before.lastOrNull()
         // A fresh field, or a full stop followed by a space, starts a new sentence.
         val afterSentenceEnd = last == ' ' && before.length >= 2 && TextRules.isSentenceTerminator(before[before.length - 2])
-        autoShift = TextRules.shouldCapitalizeAfter(last) || afterSentenceEnd
+        autoShift = autoCapitalizeEnabled && (TextRules.shouldCapitalizeAfter(last) || afterSentenceEnd)
         publishShift()
     }
 
@@ -600,9 +611,10 @@ class KeyboardController(
                     val typed = TextRules.currentWordPrefix(before)
                     // A private field gives the engine the word being typed and nothing that came before it,
                     // so it can complete that word but cannot predict a next word from the field's text.
-                    val context = if (learning) TextRules.previousWords(before, CONTEXT_WORDS) else emptyList()
+                    val context =
+                        if (learning && nextWordContext) TextRules.previousWords(before, CONTEXT_WORDS) else emptyList()
                     val shown =
-                        if (!learning && typed.isBlank()) {
+                        if (!suggestionsEnabled || (!learning && typed.isBlank())) {
                             emptyList()
                         } else {
                             suggestions.suggestions(typed, context).map { candidate ->
@@ -621,7 +633,7 @@ class KeyboardController(
                         } else {
                             shown
                         }
-                    publishTypingState(withContacts, EmojiSuggester.suggest(before))
+                    publishTypingState(withContacts, if (textToEmoji) EmojiSuggester.suggest(before) else emptyList())
                     if (withContacts.isNotEmpty()) {
                         analytics.track(AnalyticsEvent.SUGGESTION_SHOWN, mapOf(AnalyticsDimension.COUNT to withContacts.size.toLong()))
                     }
