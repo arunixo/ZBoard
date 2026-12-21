@@ -231,7 +231,8 @@ class ZenithImeService : ZenithCoreService() {
      */
     private fun ensureViewTreeOwners() {
         val owner = viewOwner ?: return
-        val targets = listOfNotNull(window?.decorView, inlineStrip)
+        // InputMethodService.getWindow() is the IME's Dialog, so the decor is two hops away.
+        val targets = listOfNotNull(window?.window?.decorView, inlineStrip)
         for (target in targets) {
             runCatching {
                 target.setViewTreeLifecycleOwner(owner)
