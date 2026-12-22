@@ -909,8 +909,8 @@ class ZenithImeService : ZenithCoreService() {
             PrivacyGuard.logThrowable(TAG, "tesseract failed", failure)
             ""
         } finally {
+            // 4.8.0 exposes clear() as the release call — there is no end().
             runCatching { api.clear() }
-            runCatching { api.end() }
         }
     }
 
