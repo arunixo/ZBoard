@@ -51,7 +51,7 @@ object ThemeCatalog {
     }
 
     /** The store entry point; served from the repository, updated without an app release. */
-    const val CATALOG_URL = "https://raw.githubusercontent.com/arunixo/ZenithBoard/main/themes/catalog.json"
+    const val CATALOG_URL = "https://raw.githubusercontent.com/arunixo/ZBoard/main/themes/catalog.json"
 
     /** Shipped in the APK so the store opens instantly and works offline. */
     const val BUNDLED_CATALOG = "themes/catalog.json"

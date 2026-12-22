@@ -1,11 +1,11 @@
 <div align="center">
 
-# ZenithBoard
+# ZBoard
 
 **A privacy-first keyboard for Android — built from scratch in Kotlin & Jetpack Compose.**
 
-[![CI](https://github.com/arunixo/ZenithBoard/actions/workflows/build.yml/badge.svg)](https://github.com/arunixo/ZenithBoard/actions/workflows/build.yml)
-[![Release](https://img.shields.io/github/v/release/arunixo/ZenithBoard?style=flat-square&label=release)](https://github.com/arunixo/ZenithBoard/releases)
+[![CI](https://github.com/arunixo/ZBoard/actions/workflows/build.yml/badge.svg)](https://github.com/arunixo/ZBoard/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/arunixo/ZBoard?style=flat-square&label=release)](https://github.com/arunixo/ZBoard/releases)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Android](https://img.shields.io/badge/Android-API%2035-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com)
@@ -17,7 +17,7 @@
 
 ---
 
-ZenithBoard is a **clean-room project**: the behaviour people expect from a modern touch
+ZBoard is a **clean-room project**: the behaviour people expect from a modern touch
 keyboard served as the specification, and every line of code, string and icon in this
 repository was written for this project. Nothing was taken from Gboard, PixelBoard or any
 other keyboard — none of them was decompiled or inspected. *"Gboard" is a trademark of
@@ -102,7 +102,7 @@ recognizes its text on device (ML Kit's bundled model — nothing is uploaded),
 and offers it in the review overlay for a one-tap insert. The photo is deleted
 the moment the text is read. Latin scripts today; Bengali photo OCR is next.
 
-**Squiggly underlines.** ZenithBoard doubles as the phone's spell checking
+**Squiggly underlines.** ZBoard doubles as the phone's spell checking
 service: turn it on in *Settings → System → Languages & input → Spell checking*
 and ordinary text fields get red underlines under misspelled English words with
 the platform's suggestion popup — powered by the keyboard's own 114k-word
@@ -152,7 +152,7 @@ that exports and imports your settings and imports the system personal dictionar
 </p>
 
 <p align="center">
-<img src="docs/assets/screenshots/settings.png" alt="ZenithBoard settings" width="270"/>
+<img src="docs/assets/screenshots/settings.png" alt="ZBoard settings" width="270"/>
 </p>
 
 <p align="center"><sub>The keyboard in the Cyberpunk catalogue theme · the in-app theme store · settings with the “Explore online themes →” entry</sub></p>
@@ -203,7 +203,7 @@ Honest list — these are real, not marketing footnotes:
 | Words typed in a private (incognito) or password field | Not learned at all; the engine is given only the word being typed, and a password field is offered no suggestions | Never sent |
 | Settings | App-private DataStore; backup is disabled in the manifest | Never sent |
 | API keys | Sealed with AES-GCM under a key in the Android Keystore | Sent only to the service they belong to |
-| Voice audio, device mode | Never written to disk; handled by the system recognizer service | Not sent by ZenithBoard |
+| Voice audio, device mode | Never written to disk; handled by the system recognizer service | Not sent by ZBoard |
 | Voice audio, cloud mode | Never written to disk | Sent only when you chose cloud mode (or automatic mode with no device recognizer available) **and** the field is not private, or you explicitly allowed cloud use in private fields |
 | GIF and sticker search terms | Not stored | Sent to Giphy with your key when you search |
 | Theme catalogue | A bundled copy ships in the app | The store fetches a public JSON catalogue over HTTPS when opened; never any identifiers, and never under Local-Only mode |
@@ -276,12 +276,12 @@ All notable changes are documented in **[CHANGELOG.md](CHANGELOG.md)**
 ```
 Copyright 2026 arunixo
 
-ZenithBoard is free software: you can redistribute it and/or modify it under
+ZBoard is free software: you can redistribute it and/or modify it under
 the terms of the GNU General Public License as published by the Free Software
 Foundation, either version 3 of the License, or (at your option) any later
 version.
 
-ZenithBoard is distributed in the hope that it will be useful, but WITHOUT ANY
+ZBoard is distributed in the hope that it will be useful, but WITHOUT ANY
 WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
 A PARTICULAR PURPOSE. See the GNU General Public License for more details.
 ```
@@ -292,7 +292,7 @@ keyboard code (HeliBoard and other GPL-3.0 projects) can be incorporated directl
 Apache-2.0 dependencies remain compatible. No proprietary or decompiled code of
 any keyboard is included.
 
-Everything shipped in the APK is original ZenithBoard work except:
+Everything shipped in the APK is original ZBoard work except:
 
 | Component | Use | License | In APK |
 | --- | --- | --- |:---:|

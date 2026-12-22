@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to ZenithBoard are documented here. The format follows
+All notable changes to ZBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
 ## [2.17.0] - 2026-12-22
@@ -210,7 +210,7 @@ his screenshots of Gboard's settings screens.
 
 - **Setup step 1 could never show as done.** The activity compared its own
   component name against `Settings.Secure.ENABLED_INPUT_METHODS`, which always
-  lists the IME *service* (`ZenithImeService`), so "Step 1 — Add ZenithBoard"
+  lists the IME *service* (`ZenithImeService`), so "Step 1 — Add ZBoard"
   stayed unchecked no matter how often the keyboard was enabled. It now
   compares the service component, so the step ticks on the first enable — the
   real cause of "keyboard doesn't turn on" reported on Redmi devices.
@@ -309,7 +309,7 @@ his screenshots of Gboard's settings screens.
 
 ### Added
 
-- **Squiggly underlines — the system spell checker.** ZenithBoard now offers
+- **Squiggly underlines — the system spell checker.** ZBoard now offers
   itself as a spell checking service: enable it in *Settings → System → Languages
   & input → Spell checking* and standard text fields anywhere on the phone get
   red underlines under misspelled words, with the platform's own suggestion
@@ -576,7 +576,7 @@ his screenshots of Gboard's settings screens.
   never exported), a one-tap import of the Android system personal dictionary (where
   Gboard keeps learned words — the import goes to a private file, loads into memory only,
   and is undoable by deleting one file), and a mapping table of familiar Gboard behaviours
-  to their ZenithBoard places.
+  to their ZBoard places.
 - **Update check and Keyboard health.** The release API is asked for the newest tag and
   compared with the running version; five on-device diagnostics (dictionary integrity,
   voice service, storage, settings store, IME selection) are shown on the setup screen.

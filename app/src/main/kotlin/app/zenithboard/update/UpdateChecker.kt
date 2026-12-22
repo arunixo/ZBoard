@@ -74,6 +74,6 @@ class UpdateChecker
             runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
 
         private companion object {
-            const val RELEASES_URL = "https://api.github.com/repos/arunixo/ZenithBoard/releases/latest"
+            const val RELEASES_URL = "https://api.github.com/repos/arunixo/ZBoard/releases/latest"
         }
     }
