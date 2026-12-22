@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -91,11 +92,14 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.googlecode.tesseract.android.TessBaseAPI
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -853,14 +857,61 @@ class ZenithImeService : ZenithCoreService() {
         }
     }
 
-    /** Recognizes the photo's text on device (Latin scripts; ML Kit has no Bengali model). */
+    /**
+     * Recognizes the photo's text on device. ML Kit only ships a Latin model, so a
+     * Bengali pack switches the engine to Tesseract with the bundled `ben` data —
+     * every path stays on device, and a Tesseract failure falls back to ML Kit so
+     * the capture is never wasted.
+     */
     private suspend fun recognizeText(image: File): String {
+        val tesseract = if (bengaliPackActive()) recognizeWithTesseract(image) else ""
+        if (tesseract.isNotBlank()) return cleanLines(tesseract)
         val input = InputImage.fromFilePath(this, Uri.fromFile(image))
-        return awaitRecognize(ocrRecognizer, input)
-            .lineSequence()
+        return cleanLines(awaitRecognize(ocrRecognizer, input))
+    }
+
+    private fun cleanLines(raw: String): String =
+        raw.lineSequence()
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .joinToString("\n")
+
+    /** True while the active language pack is Bengali — the trigger for the Bengali engine. */
+    private suspend fun bengaliPackActive(): Boolean =
+        withContext(Dispatchers.IO) {
+            runCatching { packInstaller.activePack()?.id == PACK_BENGALI }.getOrDefault(false)
+        }
+
+    /**
+     * Copies the bundled `ben.traineddata` into internal storage once, then runs
+     * Tesseract over the capture. Returns an empty string on any failure so the
+     * caller falls back to the Latin recognizer.
+     */
+    private fun recognizeWithTesseract(image: File): String {
+        val dataParent = File(filesDir, "tessdata-root").apply { mkdirs() }
+        val model = File(File(dataParent, "tessdata"), "$PACK_BENGALI.traineddata").apply { parentFile?.mkdirs() }
+        if (model.length() == 0L) {
+            val copied =
+                runCatching {
+                    assets.open("tessdata/$PACK_BENGALI.traineddata").use { input ->
+                        model.outputStream().use { output -> input.copyTo(output) }
+                    }
+                }.isSuccess
+            if (!copied || model.length() == 0L) return ""
+        }
+        val bitmap = BitmapFactory.decodeFile(image.absolutePath) ?: return ""
+        val api = TessBaseAPI()
+        return try {
+            if (!api.init(dataParent.absolutePath, PACK_BENGALI)) return ""
+            api.setImage(bitmap)
+            api.getUTF8Text().orEmpty()
+        } catch (failure: Throwable) {
+            PrivacyGuard.logThrowable(TAG, "tesseract failed", failure)
+            ""
+        } finally {
+            runCatching { api.clear() }
+            runCatching { api.end() }
+        }
     }
 
     private suspend fun awaitRecognize(
@@ -1059,6 +1110,9 @@ class ZenithImeService : ZenithCoreService() {
         const val FAILURE_DISPLAY_MILLIS = 2_500L
         const val TAG = "ZenithIme"
         const val TAG_ACTION = "keyboard-action"
+
+        /** Pack id that routes camera OCR through the bundled Tesseract model. */
+        const val PACK_BENGALI = "bn"
 
         /** Palette commands that only mean something with the function row present. */
         val HACKER_ONLY_COMMANDS = setOf("screenshot", "open")

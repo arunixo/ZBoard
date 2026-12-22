@@ -30,8 +30,8 @@ android {
         applicationId = "app.zenithboard"
         minSdk = 26
         targetSdk = 35
-        versionCode = 23
-        versionName = "2.16.0"
+        versionCode = 24
+        versionName = "2.17.0"
     }
 
     signingConfigs {
@@ -108,6 +108,10 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.coil.compose)
     implementation(libs.mlkit.text.recognition)
+    // On-device Tesseract for scripts ML Kit does not ship (Bengali). The vendored
+    // AAR carries prebuilt libtesseract for every ABI we release; the `ben` language
+    // data lives in src/main/assets/tessdata.
+    implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
     implementation(libs.androidx.work.runtime)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

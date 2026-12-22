@@ -68,4 +68,32 @@ class CameraOcrWiringTest {
         assertTrue(view.contains("KeyboardAction.CameraOcr"))
         assertTrue(view.contains("pendingScan"))
     }
+
+    @Test
+    fun bengaliPacksRouteOcrThroughTesseract() {
+        // ML Kit has no Bengali model, so an active Bengali pack must switch the
+        // recognizer to Tesseract with the bundled `ben` data — each seam of that
+        // route is asserted here so none of them silently disappears.
+        val service =
+            source(
+                "src/main/kotlin/app/zenithboard/ime/ZenithImeService.kt",
+                "app/src/main/kotlin/app/zenithboard/ime/ZenithImeService.kt",
+            )
+        assertTrue(service.contains("TessBaseAPI"))
+        assertTrue(service.contains("bengaliPackActive()"))
+        assertTrue(service.contains("PACK_BENGALI"))
+        assertTrue(service.contains("tessdata/"))
+        val deps =
+            source(
+                "app/build.gradle.kts",
+                "../app/build.gradle.kts",
+            )
+        assertTrue(deps.contains("fileTree"))
+        val model =
+            File("src/main/assets/tessdata/ben.traineddata")
+                .takeIf { it.exists() }
+                ?: File("app/src/main/assets/tessdata/ben.traineddata")
+        assertTrue("bundled ben.traineddata missing", model.exists())
+        assertTrue(model.length() > 100_000)
+    }
 }

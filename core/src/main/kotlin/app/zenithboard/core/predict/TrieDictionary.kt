@@ -19,9 +19,16 @@ class TrieDictionary {
 
     private val root = Node()
     private var wordCount = 0
+    private var revision = 0
 
     /** Number of distinct words currently stored. */
     fun size(): Int = wordCount
+
+    /**
+     * Bumped on every mutation so caches over [allWords] (the gesture decoder's
+     * word snapshot) can drop their copy without re-walking the trie each decode.
+     */
+    fun version(): Int = revision
 
     /**
      * Inserts (or refreshes) a word. Frequency semantics: larger wins, so a bundled
@@ -35,6 +42,7 @@ class TrieDictionary {
         for (c in normalized) node = node.children.getOrPut(c) { Node() }
         if (!node.isWord) wordCount++
         if (frequency > node.frequency) node.frequency = frequency
+        revision++
     }
 
     fun contains(word: String): Boolean = findNode(word.trim().lowercase())?.isWord == true
@@ -69,6 +77,7 @@ class TrieDictionary {
         if (!path.last().isWord) return
         path.last().frequency = 0
         wordCount--
+        revision++
         for (i in path.indices.reversed()) {
             val current = path[i]
             if (i == 0 || current.children.isNotEmpty() || current.isWord) break

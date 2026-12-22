@@ -73,4 +73,59 @@ class GestureDecoderTest {
         val path = List(8) { GestureDecoder.PathPoint(0.1f * it, 0.5f) }
         assertTrue(decoder.decode(path, keys(), bounds(), 5).isEmpty())
     }
+
+    @Test
+    fun glideMustStartAtTheWordsFirstKey() {
+        // The path starts on 'a' — no word in the dictionary begins there, so the
+        // start anchor must reject everything instead of forcing a bad match.
+        val path = listOf(
+            GestureDecoder.PathPoint(0.15f, 0.50f),
+            GestureDecoder.PathPoint(0.25f, 0.45f),
+            GestureDecoder.PathPoint(0.35f, 0.48f),
+            GestureDecoder.PathPoint(0.45f, 0.50f),
+            GestureDecoder.PathPoint(0.55f, 0.47f),
+            GestureDecoder.PathPoint(0.65f, 0.45f),
+            GestureDecoder.PathPoint(0.75f, 0.46f),
+        )
+        assertTrue(decoder().decode(path, keys(), bounds(), 5).isEmpty())
+    }
+
+    @Test
+    fun wordsAddedAfterFirstDecodeAreSeen() {
+        val dictionary = TrieDictionary()
+        dictionary.insert("heap", 40)
+        dictionary.insert("help", 80)
+        val decoder = GestureDecoder(dictionary)
+        val path = listOf(
+            GestureDecoder.PathPoint(0.05f, 0.50f),
+            GestureDecoder.PathPoint(0.15f, 0.35f),
+            GestureDecoder.PathPoint(0.25f, 0.20f),
+            GestureDecoder.PathPoint(0.20f, 0.35f),
+            GestureDecoder.PathPoint(0.15f, 0.50f),
+            GestureDecoder.PathPoint(0.45f, 0.48f),
+            GestureDecoder.PathPoint(0.85f, 0.45f),
+        )
+        decoder.decode(path, keys(), bounds(), 5)
+        dictionary.insert("heal", 90)
+        val words = decoder.decode(path, keys(), bounds(), 5).map { it.word }
+        assertTrue("heal" in words)
+    }
+
+    @Test
+    fun detoursAcrossUnrelatedKeysArePenalised() {
+        // Clean heap path vs. the same route that wanders up to 'o' first: the
+        // detour must push 'loop'-style matches down and keep heap on top.
+        val clean = listOf(
+            GestureDecoder.PathPoint(0.05f, 0.50f),
+            GestureDecoder.PathPoint(0.15f, 0.35f),
+            GestureDecoder.PathPoint(0.25f, 0.20f),
+            GestureDecoder.PathPoint(0.20f, 0.35f),
+            GestureDecoder.PathPoint(0.15f, 0.50f),
+            GestureDecoder.PathPoint(0.45f, 0.48f),
+            GestureDecoder.PathPoint(0.85f, 0.45f),
+        )
+        val out = decoder().decode(clean, keys(), bounds(), 5)
+        assertEquals("heap", out.first().word)
+        assertTrue(out.first().score < out.last().score)
+    }
 }

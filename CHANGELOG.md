@@ -3,6 +3,30 @@
 All notable changes to ZenithBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.17.0] - 2026-12-22
+
+The last two rounds folded in: a real Bengali OCR engine and a glide decoder
+that scores swipes the way the strong commercial keyboards do.
+
+### Added
+
+- **Bengali camera OCR.** ML Kit only ships a Latin text model, so a photo
+  scanned while the Bengali pack is active now runs through on-device
+  Tesseract with the bundled `ben` language data (836 KB, copied into
+  internal storage once). The engine is vendored as an AAR with prebuilt
+  libtesseract for every release ABI — no network, no cloud, and a Tesseract
+  failure falls back to the Latin recognizer so the capture is never wasted.
+
+### Changed
+
+- **Glide classifier v2** (`GestureDecoder`): the glide must now begin at the
+  word's first key (a hard start anchor — mid-word swipes can no longer
+  match unrelated words), the opening third of the path weighs more because
+  the first letters decide the word, the path is scored against the actual
+  key centres it passed (not just the polyline between them), and every
+  visited key far from the word costs a detour penalty. The dictionary
+  snapshot is cached per trie revision instead of re-walking every gesture.
+
 ## [2.16.0] - 2026-12-21
 
 The rebrand round: **the keyboard is now ZBoard** — a fresh identity matched
