@@ -20,7 +20,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Moving in and out of ZenithBoard.
+ * Moving in and out of ZBoard.
  *
  * Export writes everything the user configured — minus the API keys, which never leave
  * the keystore — as one JSON document, and import applies such a document back. There is
@@ -28,7 +28,7 @@ import javax.inject.Singleton
  * dictionary (where Gboard's learned words live) after an explicit user tap — the words
  * go to a private file, are loaded into the in-memory dictionary only, and undoing the
  * import is deleting one file — and shows a static table that maps well-known Gboard
- * behaviours to their ZenithBoard places.
+ * behaviours to their ZBoard places.
  */
 @Singleton
 class MigrationService
@@ -165,12 +165,12 @@ class MigrationService
                 words.size
             }
 
-        /** Gboard behaviour → where it lives in ZenithBoard; shown in the wizard. */
+        /** Gboard behaviour → where it lives in ZBoard; shown in the wizard. */
         val shortcutTable: List<Pair<String, String>> =
             listOf(
                 "One-handed mode (dock left/right)" to "Settings > Layout > One-handed, or tap the dock strip",
                 "Theme presets and custom colours" to "Settings > Appearance",
-                "Clipboard suggestions" to "Not built: ZenithBoard never stores clipboard content",
+                "Clipboard suggestions" to "Not built: ZBoard never stores clipboard content",
                 "Personal dictionary (learned words)" to "Import here; session learning stays in memory",
                 "Translation (Bengali-English)" to "Settings > Translation, or /translate in the palette",
                 "Voice typing" to "The microphone key; incognito fields use the offline engine first",

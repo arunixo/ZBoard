@@ -81,7 +81,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("ZenithBoard settings") },
+                title = { Text("ZBoard settings") },
                 navigationIcon = { TextButton(onClick = onClose) { Text("Done") } },
             )
         },
@@ -102,6 +102,7 @@ fun SettingsScreen(onClose: () -> Unit, viewModel: SettingsViewModel = viewModel
             CorrectionsSection(current, viewModel)
             GlideSection(current, viewModel)
             VoiceSection(current, viewModel)
+            ClipboardSection(current, viewModel)
             DictionarySection()
             EmojiSection(current, viewModel)
             TranslationSection(current, viewModel)
@@ -325,6 +326,27 @@ private fun GlideSection(current: UserSettings, viewModel: SettingsViewModel) {
     ) {
         viewModel.setGlideEnabled(it)
     }
+    SwitchRow(
+        "Glide trail",
+        "Show how your finger moves across the keyboard.",
+        current.glideTrail,
+    ) {
+        viewModel.setGlideTrail(it)
+    }
+    SwitchRow(
+        "Glide delete",
+        "Delete words by gliding left from the Delete key.",
+        current.glideDelete,
+    ) {
+        viewModel.setGlideDelete(it)
+    }
+    SwitchRow(
+        "Glide cursor control",
+        "Glide across the space bar to move the cursor.",
+        current.glideCursor,
+    ) {
+        viewModel.setGlideCursor(it)
+    }
 }
 
 /**
@@ -365,7 +387,7 @@ private fun BackupRestoreRow(viewModel: SettingsViewModel) {
                     if (ok) {
                         "Backup restored."
                     } else {
-                        "That file is not a ZenithBoard settings backup."
+                        "That file is not a ZBoard settings backup."
                     }
             }
         }
@@ -459,6 +481,24 @@ private fun CorrectionsSection(current: UserSettings, viewModel: SettingsViewMod
 }
 
 /**
+ * Clipboard, in Gboard's serial position (after Voice typing). One switch
+ * drives both strip behaviours Gboard has: the latest copy as a chip, and the
+ * phone number / address pulled out of it. Screenshots-in-clipboard is not
+ * offered because our history stores text only — no switch that does nothing.
+ */
+@Composable
+private fun ClipboardSection(current: UserSettings, viewModel: SettingsViewModel) {
+    SectionTitle("Clipboard")
+    SwitchRow(
+        "Show recently copied text in the suggestions bar",
+        "The latest copy leads the strip while a field is empty; phone numbers and addresses found in it join as extra chips.",
+        current.clipboardSuggestions,
+    ) {
+        viewModel.setClipboardSuggestions(it)
+    }
+}
+
+/**
  * The personal dictionary, read straight from the system provider — the words
  * the engine learned live there too, so this list is what Gboard's Dictionary
  * screen shows, minus the per-language folders.
@@ -541,6 +581,20 @@ private fun TranslationSection(current: UserSettings, viewModel: SettingsViewMod
 @Composable
 private fun EmojiSection(current: UserSettings, viewModel: SettingsViewModel) {
     SectionTitle("Emojis, stickers & GIFs")
+    SwitchRow(
+        "Emoji fast-access row",
+        "Show popular and frequently used emoji on the main keyboard.",
+        current.emojiFastRow,
+    ) {
+        viewModel.setEmojiFastRow(it)
+    }
+    SwitchRow(
+        "Emoji in symbols keyboard",
+        "Show a row of recently used emoji on the symbols page.",
+        current.emojiInSymbols,
+    ) {
+        viewModel.setEmojiInSymbols(it)
+    }
     ScaleRow(
         title = "Emoji size",
         detail = "The size and number of emoji shown in a row.",

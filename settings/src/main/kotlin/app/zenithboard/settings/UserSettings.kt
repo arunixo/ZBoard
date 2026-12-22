@@ -74,6 +74,18 @@ data class UserSettings(
     val emojiSize: Float = 1f,
     /** Show the globe key that cycles installed languages (needs >1 pack). */
     val languageSwitchKey: Boolean = true,
+    /** Show the latest clipboard entry (and its phone/e-mail) in the strip. */
+    val clipboardSuggestions: Boolean = true,
+    /** A row of recently used emoji above the bottom row on the main page. */
+    val emojiFastRow: Boolean = false,
+    /** A row of recently used emoji on the symbols page. */
+    val emojiInSymbols: Boolean = true,
+    /** Draw the finger's glide path across the letters. */
+    val glideTrail: Boolean = true,
+    /** Swiping left from Delete deletes the previous word. */
+    val glideDelete: Boolean = true,
+    /** Dragging across the space bar moves the cursor. */
+    val glideCursor: Boolean = true,
 ) {
     val isProxyConfigured: Boolean
         get() = !proxyUrl.isNullOrBlank()

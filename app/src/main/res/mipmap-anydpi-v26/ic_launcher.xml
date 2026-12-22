@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launcher icon variant "comet": generated full-bleed artwork as the background
-     layer; the empty foreground keeps mask geometry, monochrome serves themed icons. -->
+<!-- ZBoard launcher icon: blue gradient board with the white Z foreground. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/ic_art_comet" />
-    <foreground android:drawable="@drawable/ic_fg_empty" />
+    <background android:drawable="@drawable/ic_art_zboard" />
+    <foreground android:drawable="@drawable/ic_fg_zboard" />
     <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
 </adaptive-icon>

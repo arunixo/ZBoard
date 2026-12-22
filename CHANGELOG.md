@@ -3,6 +3,38 @@
 All notable changes to ZenithBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.16.0] - 2026-12-21
+
+The rebrand round: **the keyboard is now ZBoard** — a fresh identity matched
+against the user's own Gboard 18.8.4 APK, with Gboard's remaining settings
+imported as real, wired features.
+
+### Changed
+
+- **New name: ZBoard.** The launcher label, the IME name shown in the system
+  keyboard list, the setup screens and every user-facing string now read
+  ZBoard (the package id stays `app.zenithboard` so installs update in place
+  and the IME keeps its identity).
+- **New launcher icon**: a Google-blue diagonal gradient with a bold white Z
+  over three key dots — drawn from scratch as an adaptive icon (background,
+  foreground and themed-icon monochrome).
+
+### Added — Gboard settings imported as real features
+
+- **Clipboard section** (Gboard's serial position, after Voice typing): the
+  latest copied text leads the strip while a field is empty, and a phone
+  number or address parsed out of it joins as an extra chip — both gated by
+  one switch. Screenshots-in-clipboard is deliberately not offered: our
+  history stores text, and a switch that does nothing will not ship.
+- **Emoji Layout** (Emojis, stickers and GIFs): "Emoji fast-access row" puts
+  the most recently used emoji above the bottom row on the main page, and
+  "Emoji in symbols keyboard" does the same on the symbols page — real keys
+  that type, straight from the in-memory usage tracker.
+- **Glide typing screen**: Glide trail (the finger's path is drawn behind the
+  keys in the accent colour), Glide delete and Glide cursor control as
+  individual switches over the gestures that already existed.
+- Settings backup covers all six new fields.
+
 ## [2.15.0] - 2026-12-21
 
 The Gboard-parity round: measured against the user's own Gboard 18.8.4 APK

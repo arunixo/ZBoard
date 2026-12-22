@@ -301,7 +301,7 @@ class ZenithImeService : ZenithCoreService() {
                     viewOwner = InputViewLifecycleOwner(this)
                     setContent {
                         Text(
-                            text = "ZenithBoard could not open the keyboard on this device. " +
+                            text = "ZBoard could not open the keyboard on this device. " +
                                 "Open the app to copy the crash report.",
                             color = androidx.compose.ui.graphics.Color(0xFFB00020),
                             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -471,6 +471,7 @@ class ZenithImeService : ZenithCoreService() {
                     created.onCameraOcr = { runCameraOcr() }
                     created.contactSuggest = { typed -> contactMatches(typed) }
                     created.onLanguageSwitch = { switchLanguagePack() }
+                    created.clipSuggest = { stripClipboard() }
                 }
             }.getOrElse {
                 PrivacyGuard.logThrowable(TAG, "controller creation failed; rebuilding", it)
@@ -485,6 +486,7 @@ class ZenithImeService : ZenithCoreService() {
                         created.onCameraOcr = { runCameraOcr() }
                         created.contactSuggest = { typed -> contactMatches(typed) }
                         created.onLanguageSwitch = { switchLanguagePack() }
+                        created.clipSuggest = { stripClipboard() }
                     }
                 }.getOrElse { second ->
                     PrivacyGuard.logThrowable(TAG, "controller rebuild failed", second)
@@ -533,14 +535,33 @@ class ZenithImeService : ZenithCoreService() {
             userSettings.suggestionsEnabled,
             userSettings.nextWordSuggestions,
             userSettings.textToEmoji,
+            userSettings.glideDelete,
+            userSettings.glideCursor,
         ) {
             current?.let { bound ->
                 bound.autoCapitalizeEnabled = userSettings.autoCapitalize
                 bound.suggestionsEnabled = userSettings.suggestionsEnabled
                 bound.nextWordContext = userSettings.nextWordSuggestions
                 bound.textToEmoji = userSettings.textToEmoji
+                bound.glideDeleteEnabled = userSettings.glideDelete
+                bound.glideCursorEnabled = userSettings.glideCursor
             }
         }
+    }
+
+    /**
+     * Clipboard chips for the empty field: the latest copied text (trimmed to one
+     * line) plus any phone number or e-mail address parsed out of it — Gboard's
+     * "Show recently copied text… and other items pulled from recently copied text".
+     */
+    private fun stripClipboard(): List<String> {
+        if (!latestSettings.clipboardSuggestions) return emptyList()
+        val text = clipboardHistory.snapshot().firstOrNull()?.trim().orEmpty()
+        if (text.isEmpty()) return emptyList()
+        val chips = mutableListOf(text.replace('\n', ' ').take(40))
+        Regex("""\+?\d[\d\s()-]{7,}\d""").find(text)?.value?.trim()?.let { chips.add(it) }
+        Regex("""[\w.+-]+@[\w-]+\.[\w.]+""").find(text)?.let { chips.add(it.value) }
+        return chips.distinct().take(2)
     }
 
     /**
@@ -769,7 +790,7 @@ class ZenithImeService : ZenithCoreService() {
                     target.setPendingWriting(TranslationResult(text, outcome.text, "", "", usedLocal = false))
 
                 ApiWritingEngine.Outcome.NoKey ->
-                    imeToast("Add an OpenAI key in ZenithBoard settings to use AI writing tools.")
+                    imeToast("Add an OpenAI key in ZBoard settings to use AI writing tools.")
 
                 ApiWritingEngine.Outcome.Blocked ->
                     imeToast("AI writing is off in Local-Only mode or this incognito field.")
@@ -945,6 +966,9 @@ class ZenithImeService : ZenithCoreService() {
                 numericMode = numericMode.value,
                 numericPhone = numericPhone.value,
                 languageSwitchKey = multiPack && userSettings.languageSwitchKey,
+                emojiFastRow = userSettings.emojiFastRow,
+                emojiInSymbols = userSettings.emojiInSymbols,
+                glideTrail = userSettings.glideTrail,
             )
             VoiceLayer(
                 outcome = voiceState,

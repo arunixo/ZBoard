@@ -291,7 +291,7 @@ class MainActivity : ComponentActivity() {
                         note =
                             when {
                                 applied > 0 -> "Imported $applied settings groups"
-                                applied == 0 -> "That file was not a ZenithBoard export"
+                                applied == 0 -> "That file was not a ZBoard export"
                                 else -> "Import failed — the file could not be read"
                             }
                     }
@@ -405,7 +405,7 @@ class MainActivity : ComponentActivity() {
                         val file = File(filesDir, ZenithApplication.LAST_CRASH_FILE)
                         val report = runCatching { file.readText() }.getOrDefault("")
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("ZenithBoard crash report", report))
+                        clipboard.setPrimaryClip(ClipData.newPlainText("ZBoard crash report", report))
                         file.delete()
                         visible = false
                         Toast.makeText(context, context.getString(R.string.crash_dialog_copied), Toast.LENGTH_LONG).show()

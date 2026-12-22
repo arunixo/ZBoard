@@ -4,6 +4,7 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -44,7 +45,12 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.pointerInput
@@ -72,10 +78,12 @@ import app.zenithboard.ui.icons.IconPack
 import app.zenithboard.ui.icons.IconPacks
 import app.zenithboard.ui.icons.KeyIcon
 import app.zenithboard.ui.icons.KeyboardIcon
+import app.zenithboard.ui.media.EmojiUsageTracker
 import app.zenithboard.ui.theme.KeyboardColors
 import app.zenithboard.ui.theme.ResolvedTheme
 import app.zenithboard.ui.theme.toColor
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 // Gboard's measured geometry (18.8.4, h720dp bucket):48dp keys,54dp on tall
@@ -86,6 +94,99 @@ private val KeyGap = 5.dp
 private val RowGap = 5.dp
 private val SidePadding = 4.dp
 private val KeyCornerRadius = 8.dp
+
+/** The rows for the current mode: dial pad, hacker page, or the pack with optionals. */
+private fun buildRows(
+    state: KeyboardUiState,
+    pack: LanguagePack,
+    numberRow: Boolean,
+    numericMode: Boolean,
+    numericPhone: Boolean,
+    languageSwitchKey: Boolean,
+    emojiFastRow: Boolean,
+    emojiInSymbols: Boolean,
+): List<RowDefinition> =
+    when {
+        numericMode -> dialpadRows(numericPhone)
+        state.hackerMode -> HackerLayoutProvider.rowsForPage(state.symbolsPage)
+        else -> {
+            val base =
+                withDigitRow(
+                    rowsForPage(pack, state.symbolsPage, languageSwitchKey),
+                    pack,
+                    numberRow && !state.symbolsPage,
+                )
+            val wantsEmojiRow = (state.symbolsPage && emojiInSymbols) || (!state.symbolsPage && emojiFastRow)
+            val emojiRow =
+                if (wantsEmojiRow) {
+                    EmojiUsageTracker
+                        .recent()
+                        .take(8)
+                        .map { KeyDefinition(it) }
+                        .takeIf { it.isNotEmpty() }
+                        ?.let { RowDefinition(it) }
+                } else {
+                    null
+                }
+            // The emoji row sits directly above the bottom row, thumb-reachable.
+            if (emojiRow != null) base.dropLast(1) + emojiRow + base.takeLast(1) else base
+        }
+    }
+
+/** The split-aware geometry for the current rows and size. */
+private fun splitLayout(
+    rows: List<RowDefinition>,
+    areaWidth: Float,
+    rowHeight: Float,
+    keyGap: Float,
+    rowGap: Float,
+    splitEnabled: Boolean,
+    fraction: Float,
+    splitGap: Float,
+): BuiltLayout =
+    LayoutGeometry.build(
+        rows,
+        areaWidth,
+        rowHeight * rows.size,
+        keyGap,
+        rowGap,
+        splitFraction = if (splitEnabled) fraction else null,
+        splitGap = splitGap,
+    )
+
+/**
+ * Adds the point to the trail once the finger has travelled a glide's worth of
+ * distance over the letters; the path is drawn behind the keys.
+ */
+private fun recordTrailPoint(
+    trail: MutableState<List<Pair<Float, Float>>>,
+    trailOn: Boolean,
+    config: GestureConfig,
+    down: Offset,
+    position: Offset,
+    zone: GestureZone,
+) {
+    val travelled = hypot(position.x - down.x, position.y - down.y)
+    if (trailOn && zone == GestureZone.LETTERS && travelled >= config.minGlideDistance) {
+        trail.value = (trail.value + (position.x to position.y)).takeLast(90)
+    }
+}
+
+/** The accent-coloured line the finger leaves while gliding. */
+@Composable
+private fun BoxScope.GlideTrailOverlay(trail: List<Pair<Float, Float>>, colors: KeyboardColors) {
+    if (trail.size <= 1) return
+    Canvas(Modifier.fillMaxSize()) {
+        val path = Path()
+        trail.first().let { start -> path.moveTo(start.first, start.second) }
+        trail.drop(1).forEach { point -> path.lineTo(point.first, point.second) }
+        drawPath(
+            path,
+            color = colors.accent.toColor(),
+            style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+    }
+}
 
 /** The empty channel between the two halves of a split keyboard. */
 private val SplitGap = 30.dp
@@ -162,6 +263,10 @@ fun KeyboardView(
     numericPhone: Boolean = false,
     // The globe key (only meaningful with more than one pack installed).
     languageSwitchKey: Boolean = false,
+    // Gboard's strip extras: recent-emoji rows and the glide trail.
+    emojiFastRow: Boolean = false,
+    emojiInSymbols: Boolean = true,
+    glideTrail: Boolean = true,
 ) {
     val colors = theme.colors
     val iconPack = remember(theme.iconPackId) { IconPacks.byId(theme.iconPackId) }
@@ -227,6 +332,9 @@ fun KeyboardView(
                     numericMode,
                     numericPhone,
                     languageSwitchKey,
+                    emojiFastRow,
+                    emojiInSymbols,
+                    glideTrail,
                 )
         }
     }
@@ -252,13 +360,16 @@ private fun KeyAreaDock(
     numericMode: Boolean,
     numericPhone: Boolean,
     languageSwitchKey: Boolean,
+    emojiFastRow: Boolean,
+    emojiInSymbols: Boolean,
+    glideTrail: Boolean,
 ) {
     if (state.oneHanded == OneHandedSide.NONE) {
         CompositionLocalProvider(LocalKeyTextScale provides textScale) {
             KeyArea(
                 colors, iconPack, state, pack, onAction, animationsEnabled,
                 numberRow, glideEnabled, keyHeightScale, splitEnabled, splitFraction, keyGapScale, onSplitFractionChange,
-                numericMode, numericPhone, languageSwitchKey,
+                numericMode, numericPhone, languageSwitchKey, emojiFastRow, emojiInSymbols, glideTrail,
             )
         }
         return
@@ -270,7 +381,7 @@ private fun KeyAreaDock(
                 KeyArea(
                     colors, iconPack, state, pack, onAction, animationsEnabled,
                     numberRow, glideEnabled, keyHeightScale, splitEnabled, splitFraction, keyGapScale, onSplitFractionChange,
-                    numericMode, numericPhone, languageSwitchKey,
+                    numericMode, numericPhone, languageSwitchKey, emojiFastRow, emojiInSymbols, glideTrail,
                 )
             }
         }
@@ -465,19 +576,23 @@ private fun KeyArea(
     numericMode: Boolean,
     numericPhone: Boolean,
     languageSwitchKey: Boolean,
+    emojiFastRow: Boolean,
+    emojiInSymbols: Boolean,
+    glideTrail: Boolean,
 ) {
     val rows =
-        remember(state.hackerMode, state.symbolsPage, pack, numberRow, numericMode, numericPhone, languageSwitchKey) {
-            when {
-                numericMode -> dialpadRows(numericPhone)
-                state.hackerMode -> HackerLayoutProvider.rowsForPage(state.symbolsPage)
-                else ->
-                    withDigitRow(
-                        rowsForPage(pack, state.symbolsPage, languageSwitchKey),
-                        pack,
-                        numberRow && !state.symbolsPage,
-                    )
-            }
+        remember(
+            state.hackerMode,
+            state.symbolsPage,
+            pack,
+            numberRow,
+            numericMode,
+            numericPhone,
+            languageSwitchKey,
+            emojiFastRow,
+            emojiInSymbols,
+        ) {
+            buildRows(state, pack, numberRow, numericMode, numericPhone, languageSwitchKey, emojiFastRow, emojiInSymbols)
         }
     val keyHeight = KeyHeight * keyHeightScale
     // The live split seat: seeded from the setting, moved by the centre-bar drag,
@@ -497,19 +612,12 @@ private fun KeyArea(
         val splitGapPx = with(density) { SplitGap.toPx() }
         val areaWidth = constraints.maxWidth.toFloat()
         val layout = remember(rows, areaWidth, rowHeight, keyGap, splitEnabled, fraction) {
-            LayoutGeometry.build(
-                rows,
-                areaWidth,
-                rowHeight * rows.size,
-                keyGap,
-                rowGap,
-                splitFraction = if (splitEnabled) fraction else null,
-                splitGap = splitGapPx,
-            )
+            splitLayout(rows, areaWidth, rowHeight, keyGap, rowGap, splitEnabled, fraction, splitGapPx)
         }
         val keyCenters = remember(layout) { letterCenters(layout) }
         val pressed = remember { mutableStateOf<String?>(null) }
         val popup = remember { mutableStateOf<LongPressPopup?>(null) }
+        val trail = remember { mutableStateOf<List<Pair<Float, Float>>>(emptyList()) }
         val currentShiftOn by rememberUpdatedState(state.shiftOn)
         val currentOnAction by rememberUpdatedState(onAction)
         val popupCell = with(density) { PopupCell.toPx() }
@@ -528,6 +636,8 @@ private fun KeyArea(
                             popupHeight,
                             pressed,
                             popup,
+                            trail,
+                            glideTrail,
                             onKeyDownHaptic = {
                                 // A tick on key touch-down, the system keyboard-tap
                                 // feedback; gated by the user's vibration setting. The
@@ -548,6 +658,7 @@ private fun KeyArea(
         )
 
         KeyGrid(layout, pressed.value, state, pack, colors, iconPack, animationsEnabled)
+        if (glideTrail) GlideTrailOverlay(trail.value, colors)
         KeyOverlays(
             popup.value,
             popupCell,
@@ -747,6 +858,8 @@ private suspend fun AwaitPointerEventScope.trackGesture(
     popupHeight: Float,
     pressed: MutableState<String?>,
     popup: MutableState<LongPressPopup?>,
+    trail: MutableState<List<Pair<Float, Float>>>,
+    trailOn: Boolean,
     onKeyDownHaptic: () -> Unit,
     onTracked: (TrackedEvent) -> Unit,
 ) {
@@ -754,6 +867,7 @@ private suspend fun AwaitPointerEventScope.trackGesture(
     val detector = SwipeGestureDetector(config)
     var position = down.position
     var eventTime = down.uptimeMillis
+    trail.value = emptyList()
     detector.onDown(PointerSample(position.x, position.y, eventTime), zoneOf(layout, position.x, position.y))
     val downKey = keyAt(layout, position.x, position.y)
     pressed.value = downKey?.definition?.main
@@ -793,6 +907,7 @@ private suspend fun AwaitPointerEventScope.trackGesture(
             if (armedKey != null && !armedKey.contains(position.x, position.y)) armedKey = null
             pressed.value = keyAt(layout, position.x, position.y)?.definition?.main
             val zone = zoneOf(layout, position.x, position.y)
+            recordTrailPoint(trail, trailOn, config, down.position, position, zone)
             when (val midway = detector.onMove(PointerSample(position.x, position.y, eventTime), zone)) {
                 // Sent the moment the glide reaches the space bar, so the word appears
                 // while the finger is still moving.
@@ -813,6 +928,7 @@ private suspend fun AwaitPointerEventScope.trackGesture(
         change.consume()
     }
 
+    trail.value = emptyList()
     pressed.value = null
     val open = popup.value
     if (open != null) {

@@ -86,6 +86,15 @@ class KeyboardController(
     var suggestionsEnabled = true
     var nextWordContext = true
     var textToEmoji = true
+    var glideDeleteEnabled = true
+    var glideCursorEnabled = true
+
+    /**
+     * Clipboard chips for the strip while the field is empty: the latest copy
+     * plus any phone number or address pulled out of it (Gboard's clipboard
+     * suggestions). Returns an empty list while the setting is off.
+     */
+    var clipSuggest: () -> List<String> = { emptyList() }
     private var manualShift = false
     private var autoShift = false
 
@@ -233,6 +242,7 @@ class KeyboardController(
         previousWord = null
         onVoiceToggle = null
         onLanguageSwitch = null
+        clipSuggest = { emptyList() }
         onCommand = null
         onOneHandedChange = null
         onAiWriting = null
@@ -453,6 +463,9 @@ class KeyboardController(
     }
 
     private fun deleteWord() {
+        // Only the swipe-from-Delete gesture reaches this; the setting turns the
+        // gesture off without touching the Backspace key's own long-press delete.
+        if (!glideDeleteEnabled) return
         val before = editor.textBeforeCursor(UNDO_CAPTURE_CHARS).orEmpty()
         val deleted =
             if (editor.deleteWordBeforeCursor() && before.length < UNDO_CAPTURE_CHARS) {
@@ -486,6 +499,9 @@ class KeyboardController(
 
     private fun moveCursor(steps: Int) {
         if (steps == 0) return
+        // Every MoveCursor comes from gliding across the space bar, so the
+        // setting turns that gesture off without touching arrow keys.
+        if (!glideCursorEnabled) return
         clearUndo()
         editor.moveCursor(steps)
         // The cursor left the word being typed, so its letters are no longer known.
@@ -633,9 +649,17 @@ class KeyboardController(
                         } else {
                             shown
                         }
-                    publishTypingState(withContacts, if (textToEmoji) EmojiSuggester.suggest(before) else emptyList())
-                    if (withContacts.isNotEmpty()) {
-                        analytics.track(AnalyticsEvent.SUGGESTION_SHOWN, mapOf(AnalyticsDimension.COUNT to withContacts.size.toLong()))
+                    // With nothing being typed the strip leads with the clipboard —
+                    // the latest copy and any phone/address parsed out of it.
+                    val strip =
+                        if (typed.isBlank()) {
+                            (clipSuggest() + withContacts).distinct().take(3)
+                        } else {
+                            withContacts
+                        }
+                    publishTypingState(strip, if (textToEmoji) EmojiSuggester.suggest(before) else emptyList())
+                    if (strip.isNotEmpty()) {
+                        analytics.track(AnalyticsEvent.SUGGESTION_SHOWN, mapOf(AnalyticsDimension.COUNT to strip.size.toLong()))
                     }
                 }.onFailure {
                     publishTypingState(emptyList(), emptyList())

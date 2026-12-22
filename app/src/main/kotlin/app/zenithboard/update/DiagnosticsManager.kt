@@ -15,7 +15,7 @@ import javax.inject.Singleton
 /**
  * The Keyboard Health panel: five checks that answer "is this keyboard all right?"
  * without leaving the device — dictionary integrity, the voice service, private storage,
- * the settings store, and whether the system has ZenithBoard enabled and selected.
+ * the settings store, and whether the system has ZBoard enabled and selected.
  */
 @Singleton
 class DiagnosticsManager
@@ -100,7 +100,7 @@ class DiagnosticsManager
                     .getString(context.contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)
                     .orEmpty().contains(shortName)
             return when {
-                selected -> Diagnostic("ime", "Selected keyboard", Status.OK, "ZenithBoard is the active keyboard")
+                selected -> Diagnostic("ime", "Selected keyboard", Status.OK, "ZBoard is the active keyboard")
                 enabled -> Diagnostic("ime", "Selected keyboard", Status.WARNING, "Enabled but not selected; switch in the system picker")
                 else -> Diagnostic("ime", "Selected keyboard", Status.WARNING, "Not enabled yet; see the setup screen")
             }

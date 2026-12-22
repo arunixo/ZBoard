@@ -158,6 +158,30 @@ class SettingsRepository
             store.edit { it[Keys.LANGUAGE_SWITCH_KEY] = enabled }
         }
 
+        suspend fun setClipboardSuggestions(enabled: Boolean) {
+            store.edit { it[Keys.CLIPBOARD_SUGGESTIONS] = enabled }
+        }
+
+        suspend fun setEmojiFastRow(enabled: Boolean) {
+            store.edit { it[Keys.EMOJI_FAST_ROW] = enabled }
+        }
+
+        suspend fun setEmojiInSymbols(enabled: Boolean) {
+            store.edit { it[Keys.EMOJI_IN_SYMBOLS] = enabled }
+        }
+
+        suspend fun setGlideTrail(enabled: Boolean) {
+            store.edit { it[Keys.GLIDE_TRAIL] = enabled }
+        }
+
+        suspend fun setGlideDelete(enabled: Boolean) {
+            store.edit { it[Keys.GLIDE_DELETE] = enabled }
+        }
+
+        suspend fun setGlideCursor(enabled: Boolean) {
+            store.edit { it[Keys.GLIDE_CURSOR] = enabled }
+        }
+
         /** The whole configuration as portable JSON — the "Backup settings" file. */
         suspend fun exportSettings(): String = SettingsBackup.toJson(current())
 
@@ -251,6 +275,12 @@ class SettingsRepository
                 textToEmoji = this[Keys.TEXT_TO_EMOJI] ?: true,
                 emojiSize = this[Keys.EMOJI_SIZE] ?: 1f,
                 languageSwitchKey = this[Keys.LANGUAGE_SWITCH_KEY] ?: true,
+                clipboardSuggestions = this[Keys.CLIPBOARD_SUGGESTIONS] ?: true,
+                emojiFastRow = this[Keys.EMOJI_FAST_ROW] ?: false,
+                emojiInSymbols = this[Keys.EMOJI_IN_SYMBOLS] ?: true,
+                glideTrail = this[Keys.GLIDE_TRAIL] ?: true,
+                glideDelete = this[Keys.GLIDE_DELETE] ?: true,
+                glideCursor = this[Keys.GLIDE_CURSOR] ?: true,
             )
 
         /** The bulk of the mapping; the six newest fields live in [toSettings]. */
@@ -358,6 +388,12 @@ class SettingsRepository
             val TEXT_TO_EMOJI = booleanPreferencesKey("text_to_emoji")
             val EMOJI_SIZE = floatPreferencesKey("emoji_size")
             val LANGUAGE_SWITCH_KEY = booleanPreferencesKey("language_switch_key")
+            val CLIPBOARD_SUGGESTIONS = booleanPreferencesKey("clipboard_suggestions")
+            val EMOJI_FAST_ROW = booleanPreferencesKey("emoji_fast_row")
+            val EMOJI_IN_SYMBOLS = booleanPreferencesKey("emoji_in_symbols")
+            val GLIDE_TRAIL = booleanPreferencesKey("glide_trail")
+            val GLIDE_DELETE = booleanPreferencesKey("glide_delete")
+            val GLIDE_CURSOR = booleanPreferencesKey("glide_cursor")
         }
     }
 

@@ -7,7 +7,7 @@ import android.view.View
 import android.view.inputmethod.InputConnection
 
 /**
- * The hardened base every ZenithBoard input service stands on.
+ * The hardened base every ZBoard input service stands on.
  *
  * An IME runs inside the app that is being typed into, so an exception escaping any of
  * these entry points crashes *that* app. The base owns the three disciplines the whole

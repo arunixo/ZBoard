@@ -1,24 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ZenithBoard</string>
+    <string name="app_name">ZBoard</string>
     <string name="subtype_en_us">English (United States)</string>
-    <string name="ime_name">ZenithBoard</string>
+    <string name="ime_name">ZBoard</string>
 
     <!-- Setup activity -->
-    <string name="setup_title">Set up ZenithBoard</string>
-    <string name="setup_privacy_note">ZenithBoard has no account, no ads and no trackers. What you type is learned on this device only, and never in private or password fields.</string>
-    <string name="setup_step_enable">1. Enable ZenithBoard in the system keyboard settings</string>
-    <string name="setup_step_select">2. Select ZenithBoard as your keyboard</string>
+    <string name="setup_title">Set up ZBoard</string>
+    <string name="setup_privacy_note">ZBoard has no account, no ads and no trackers. What you type is learned on this device only, and never in private or password fields.</string>
+    <string name="setup_step_enable">1. Enable ZBoard in the system keyboard settings</string>
+    <string name="setup_step_select">2. Select ZBoard as your keyboard</string>
     <string name="setup_step_voice">3. Allow the microphone for voice typing (optional)</string>
     <string name="setup_step_done">Done</string>
     <string name="setup_open_keyboard_settings">Open keyboard settings</string>
     <string name="setup_choose_keyboard">Choose keyboard</string>
     <string name="setup_grant_microphone">Allow microphone</string>
-    <string name="setup_open_app_settings">ZenithBoard settings</string>
+    <string name="setup_open_app_settings">ZBoard settings</string>
     <string name="setup_try_field_label">Try the keyboard here</string>
     <string name="setup_try_field_hint">Tap here, then type, swipe or use the microphone</string>
     <string name="crash_dialog_title">Crash report found</string>
-    <string name="crash_dialog_body">ZenithBoard recorded a crash the last time it ran — this is likely why the keyboard does not open. Copy the report and send it along with your message.</string>
+    <string name="crash_dialog_body">ZBoard recorded a crash the last time it ran — this is likely why the keyboard does not open. Copy the report and send it along with your message.</string>
     <string name="crash_dialog_copy">Copy report</string>
     <string name="crash_dialog_later">Later</string>
     <string name="crash_dialog_copied">Report copied — paste it in your message</string>

@@ -103,6 +103,18 @@ class SettingsViewModel
 
         fun setLanguageSwitchKey(enabled: Boolean) = viewModelScope.launch { repository.setLanguageSwitchKey(enabled) }
 
+        fun setClipboardSuggestions(enabled: Boolean) = viewModelScope.launch { repository.setClipboardSuggestions(enabled) }
+
+        fun setEmojiFastRow(enabled: Boolean) = viewModelScope.launch { repository.setEmojiFastRow(enabled) }
+
+        fun setEmojiInSymbols(enabled: Boolean) = viewModelScope.launch { repository.setEmojiInSymbols(enabled) }
+
+        fun setGlideTrail(enabled: Boolean) = viewModelScope.launch { repository.setGlideTrail(enabled) }
+
+        fun setGlideDelete(enabled: Boolean) = viewModelScope.launch { repository.setGlideDelete(enabled) }
+
+        fun setGlideCursor(enabled: Boolean) = viewModelScope.launch { repository.setGlideCursor(enabled) }
+
         /** The backup file body; run from a settings-screen coroutine. */
         suspend fun exportSettings(): String = repository.exportSettings()
 

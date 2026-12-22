@@ -79,7 +79,7 @@ data class FieldFlags(val incognito: Boolean, val password: Boolean) {
  * punctuation or a symbol instead (`"hi there!!!"`), that run goes alone. Two or more spaces
  * in a row are a spacing mistake rather than the end of a word, so `"hello   "` gives 3.
  *
- * This rule is ZenithBoard's own definition and is not claimed to match another keyboard's
+ * This rule is ZBoard's own definition and is not claimed to match another keyboard's
  * exactly.
  */
 fun wordToDeleteLength(text: String): Int {

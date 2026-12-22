@@ -56,6 +56,12 @@ object SettingsBackup {
                 put("textToEmoji", JsonValue.Bool(settings.textToEmoji))
                 put("emojiSize", JsonValue.Num(settings.emojiSize.toString()))
                 put("languageSwitchKey", JsonValue.Bool(settings.languageSwitchKey))
+                put("clipboardSuggestions", JsonValue.Bool(settings.clipboardSuggestions))
+                put("emojiFastRow", JsonValue.Bool(settings.emojiFastRow))
+                put("emojiInSymbols", JsonValue.Bool(settings.emojiInSymbols))
+                put("glideTrail", JsonValue.Bool(settings.glideTrail))
+                put("glideDelete", JsonValue.Bool(settings.glideDelete))
+                put("glideCursor", JsonValue.Bool(settings.glideCursor))
             }
         return MiniJson.write(JsonValue.Obj(fields))
     }
@@ -126,6 +132,12 @@ object SettingsBackup {
             textToEmoji = root.optBool("textToEmoji", defaults.textToEmoji),
             emojiSize = floatOf("emojiSize", defaults.emojiSize),
             languageSwitchKey = root.optBool("languageSwitchKey", defaults.languageSwitchKey),
+            clipboardSuggestions = root.optBool("clipboardSuggestions", defaults.clipboardSuggestions),
+            emojiFastRow = root.optBool("emojiFastRow", defaults.emojiFastRow),
+            emojiInSymbols = root.optBool("emojiInSymbols", defaults.emojiInSymbols),
+            glideTrail = root.optBool("glideTrail", defaults.glideTrail),
+            glideDelete = root.optBool("glideDelete", defaults.glideDelete),
+            glideCursor = root.optBool("glideCursor", defaults.glideCursor),
         )
     }
 
