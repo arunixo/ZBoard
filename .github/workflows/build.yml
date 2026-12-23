@@ -164,6 +164,7 @@ jobs:
           name: launch-screenshot-api${{ matrix.api-level }}
           path: |
             launch-screenshot.png
+            settings-screenshot.png
             ime-screenshot.png
             ime-fail.png
           if-no-files-found: ignore
