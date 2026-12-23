@@ -170,11 +170,7 @@ that exports and imports your settings and imports the system personal dictionar
 &nbsp;<img src="docs/assets/screenshots/theme-store.png" alt="The in-app theme store" width="270"/>
 </p>
 
-<p align="center">
-<img src="docs/assets/screenshots/settings.png" alt="ZBoard settings" width="270"/>
-</p>
-
-<p align="center"><sub>The keyboard in the Cyberpunk catalogue theme · the in-app theme store · settings with the “Explore online themes →” entry</sub></p>
+<p align="center"><sub>The keyboard in the Cyberpunk catalogue theme · the in-app theme store. The settings screen carries FLAG_SECURE on purpose — it shows API keys — so it deliberately cannot be screenshotted.</sub></p>
 
 ## Icon
 
