@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "app.zenithboard.voice"
+    namespace = "app.zboard.voice"
     compileSdk = 35
 
     defaultConfig {

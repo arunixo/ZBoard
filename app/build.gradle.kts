@@ -23,15 +23,15 @@ fun signingValue(
 ): String? = keystoreProperties.getProperty(property) ?: System.getenv(environment)
 
 android {
-    namespace = "app.zenithboard"
+    namespace = "app.zboard"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "app.zenithboard"
+        applicationId = "app.zboard"
         minSdk = 26
         targetSdk = 35
-        versionCode = 24
-        versionName = "2.17.0"
+        versionCode = 25
+        versionName = "2.18.0"
     }
 
     signingConfigs {

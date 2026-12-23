@@ -116,7 +116,7 @@ def dict_text(pack):
     words = pack["words"]
     total = len(words)
     lines = [
-        f"# ZenithBoard {pack['name']} starter pack",
+        f"# ZBoard {pack['name']} starter pack",
         "# Format: <word> <frequency>; see the engine's WordListParser.",
     ]
     for index, word in enumerate(words):
@@ -182,7 +182,7 @@ def main():
                 "version": 1,
                 "sha256": sha256_of(path),
                 "url": (
-                    "https://raw.githubusercontent.com/arunixo/ZenithBoard/"
+                    "https://raw.githubusercontent.com/arunixo/ZBoard/"
                     f"main/language-packs/{filename}"
                 ),
             }

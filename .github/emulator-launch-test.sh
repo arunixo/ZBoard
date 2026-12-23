@@ -28,26 +28,26 @@ adb install -r "$APK"
 adb logcat -c
 
 # A launcher tap: monkey resolves the MAIN/LAUNCHER filter of the enabled alias.
-adb shell monkey -p app.zenithboard -c android.intent.category.LAUNCHER 1
+adb shell monkey -p app.zboard -c android.intent.category.LAUNCHER 1
 sleep 10
 
-PID=$(adb shell pidof app.zenithboard | tr -d '\r' || true)
+PID=$(adb shell pidof app.zboard | tr -d '\r' || true)
 if [ -z "$PID" ]; then
-  echo "::error::ZenithBoard process died after the launcher tap"
+  echo "::error::ZBoard process died after the launcher tap"
   adb logcat -d -b crash || true
   adb logcat -d | tail -300 || true
   exit 1
 fi
 
 adb logcat -d -b crash | tee crash-buffer.txt
-if grep -q app.zenithboard crash-buffer.txt; then
-  echo "::error::fatal exception inside ZenithBoard"
+if grep -q app.zboard crash-buffer.txt; then
+  echo "::error::fatal exception inside ZBoard"
   exit 1
 fi
 
 RESUMED=$(adb shell dumpsys activity activities | tr -d '\r' | grep ResumedActivity | head -5 || true)
 echo "$RESUMED"
-if ! echo "$RESUMED" | grep -q app.zenithboard; then
+if ! echo "$RESUMED" | grep -q app.zboard; then
   echo "::error::MainActivity is not the resumed activity"
   adb logcat -d | tail -300 || true
   exit 1
@@ -62,11 +62,11 @@ adb exec-out screencap -p > launch-screenshot.png
 # crash buffer — the exact flow reported as "the keyboard never opens".
 # Force-stop BEFORE selecting: killing the package of the selected IME makes
 # Android revert the default, which would leave step 2 unchecked for no reason.
-adb shell am force-stop app.zenithboard
-adb shell ime enable app.zenithboard/.ime.ZenithImeService || true
-adb shell ime set app.zenithboard/.ime.ZenithImeService
+adb shell am force-stop app.zboard
+adb shell ime enable app.zboard/.ime.ZenithImeService || true
+adb shell ime set app.zboard/.ime.ZenithImeService
 adb shell settings get secure default_input_method || true
-adb shell monkey -p app.zenithboard -c android.intent.category.LAUNCHER 1
+adb shell monkey -p app.zboard -c android.intent.category.LAUNCHER 1
 sleep 6
 
 # The try-field sits below several sections: scroll it into view with
@@ -117,10 +117,10 @@ if [ -z "$SHOWN" ]; then
 fi
 
 adb logcat -d -b crash | tee ime-crash-buffer.txt
-if grep -q app.zenithboard ime-crash-buffer.txt; then
+if grep -q app.zboard ime-crash-buffer.txt; then
   echo "::error::fatal exception while showing the keyboard"
   exit 1
 fi
 
-adb shell am force-stop app.zenithboard
+adb shell am force-stop app.zboard
 echo "LAUNCH TEST PASSED (pid $PID, keyboard shown)"

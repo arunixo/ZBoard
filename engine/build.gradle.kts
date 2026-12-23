@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "app.zenithboard.engine"
+    namespace = "app.zboard.engine"
     compileSdk = 35
 
     defaultConfig {

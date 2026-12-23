@@ -84,21 +84,21 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: zenithboard-debug-apk
+          name: zboard-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
       - name: Upload release APKs
         uses: actions/upload-artifact@v4
         with:
-          name: zenithboard-release-apks
+          name: zboard-release-apks
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
       - name: Upload AAB
         uses: actions/upload-artifact@v4
         with:
-          name: zenithboard-aab
+          name: zboard-aab
           path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
 
@@ -126,7 +126,7 @@ jobs:
       - name: Download release APKs from the build job
         uses: actions/download-artifact@v4
         with:
-          name: zenithboard-release-apks
+          name: zboard-release-apks
           path: app/build/outputs/apk/release
 
       - name: Enable KVM
@@ -181,19 +181,19 @@ jobs:
       - name: Download release APKs
         uses: actions/download-artifact@v4
         with:
-          name: zenithboard-release-apks
+          name: zboard-release-apks
           path: artifacts
 
       - name: Download AAB
         uses: actions/download-artifact@v4
         with:
-          name: zenithboard-aab
+          name: zboard-aab
           path: artifacts
 
       - name: Write the fixed part of the release notes
         run: |
           {
-            echo "ZenithBoard $GITHUB_REF_NAME"
+            echo "ZBoard $GITHUB_REF_NAME"
             echo
             echo "A privacy-first Android keyboard written from scratch in Kotlin (Apache-2.0)."
             echo "It contains no code, strings or assets from any other keyboard."
@@ -212,7 +212,7 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             --repo "$GITHUB_REPOSITORY" \
-            --title "ZenithBoard $GITHUB_REF_NAME" \
+            --title "ZBoard $GITHUB_REF_NAME" \
             --notes-file notes.md \
             --generate-notes
 

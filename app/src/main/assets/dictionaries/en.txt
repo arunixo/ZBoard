@@ -1,4 +1,4 @@
-# ZenithBoard English dictionary
+# ZBoard English dictionary
 # Format: <word> <frequency>, one entry per line; lines starting with # are ignored.
 # Words: CMU Pronouncing Dictionary (cmudict Python package), BSD-2-Clause.
 # Frequency: occurrences in the English text of the Python sources on the build

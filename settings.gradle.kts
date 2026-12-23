@@ -14,7 +14,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ZenithBoard"
+rootProject.name = "ZBoard"
 
 // Pure Kotlin building blocks sit in :core; every other module depends on it and never on
 // another feature module sideways (see docs/architecture.md for the full dependency graph).

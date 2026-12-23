@@ -1,6 +1,6 @@
 # Feature parity and gap analysis
 
-ZenithBoard v2.0 is an original, clean-room keyboard: behaviour that people expect from a
+ZBoard v2.0 is an original, clean-room keyboard: behaviour that people expect from a
 modern touch keyboard was used as the specification, and no proprietary code, strings or
 assets were copied or inspected. This table records, feature by feature, where the project
 stands against the publicly known feature set of mainstream keyboards (Gboard) and the

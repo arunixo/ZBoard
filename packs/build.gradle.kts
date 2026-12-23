@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "app.zenithboard.packs"
+    namespace = "app.zboard.packs"
     compileSdk = 35
 
     defaultConfig {

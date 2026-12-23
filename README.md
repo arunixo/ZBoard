@@ -23,8 +23,27 @@ repository was written for this project. Nothing was taken from Gboard, PixelBoa
 other keyboard — none of them was decompiled or inspected. *"Gboard" is a trademark of
 Google LLC; this project is not affiliated with Google.*
 
+## What is ZBoard?
+
+**ZBoard is an independent, open-source keyboard — it is not made by Google and
+it is not Gboard.** Every line is written from scratch in Kotlin and Jetpack
+Compose under GPL-3.0: no Google code, no account, no telemetry, nothing leaving
+the device unless the user switches a feature on. Gboard's *settings structure*
+is mirrored on purpose — it is the layout people already know — and that
+resemblance ends at the structure.
+
+**Where the name comes from.** ZBoard continues this project's earlier name,
+**ZenithBoard** — *zenith* is the point straight overhead, the highest place in
+the sky. The **Z** keeps that promise: a keyboard built to reach the top of its
+class while staying private, light and complete, with every feature under the
+user's own control.
+
+*"Gboard" is a trademark of Google LLC; Google does not endorse or sponsor this
+project.*
+
 ## Table of contents
 
+- [What is ZBoard?](#what-is-zboard)
 - [Status](#status)
 - [What it does](#what-it-does)
 - [Screenshots](#screenshots)

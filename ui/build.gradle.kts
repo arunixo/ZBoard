@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "app.zenithboard.ui"
+    namespace = "app.zboard.ui"
     compileSdk = 35
 
     defaultConfig {

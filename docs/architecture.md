@@ -1,6 +1,6 @@
 # Architecture
 
-ZenithBoard is split into six Gradle modules. The rule behind the split is one sentence:
+ZBoard is split into six Gradle modules. The rule behind the split is one sentence:
 **anything that decides what the keyboard does lives in pure Kotlin and is unit tested on
 the JVM; only the modules that must touch Android do so.**
 
@@ -78,7 +78,7 @@ Swipe-to-delete removes the last word together with one trailing space (`"hello 
 loses `"world "`). Apostrophes, hyphens and underscores inside a word stay part of it
 (`"don't "`), punctuation at the end of the text goes alone (`"hi there!!!"` loses `"!!!"`),
 and two or more spaces in a row are removed without the word (`"hello   "` loses three
-spaces). This is ZenithBoard's own rule, written in `wordToDeleteLength`; it is not claimed
+spaces). This is ZBoard's own rule, written in `wordToDeleteLength`; it is not claimed
 to match another keyboard exactly.
 
 A glide trace is decoded by `GestureDecoder`: the trace and the ideal line through each
@@ -115,7 +115,7 @@ become a leak:
 | --- | --- |
 | `NetworkPolicy.decide` (`:core`) | Local-Only mode blocks everything; a private field blocks features that send user content unless the user allowed it; a feature that needs a credential is refused without one |
 | `ProxyTunnel.decide` (`:settings`) | Reads the current settings and applies `NetworkPolicy` to every network purpose |
-| `LocalOnlyInterceptor` (`:settings`) | Refuses any request made through a ZenithBoard HTTP client while Local-Only mode is on, even if a caller skipped the policy check |
+| `LocalOnlyInterceptor` (`:settings`) | Refuses any request made through a ZBoard HTTP client while Local-Only mode is on, even if a caller skipped the policy check |
 | `KeyboardController.learn` (`:app`) | Never hands a word typed in a private or password field to the engine, not even to be refused |
 | `KeyboardController.refreshSuggestions` (`:app`) | A password field gets no suggestions; in any private field the engine receives the word being typed and no other words from the field, and nothing is predicted while no word is being typed |
 | `PredictiveEngine.onWordCommitted` (`:engine`) | Ignores words typed in a private or password field |

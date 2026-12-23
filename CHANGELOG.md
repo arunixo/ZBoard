@@ -3,6 +3,28 @@
 All notable changes to ZBoard are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.18.0] - 2026-12-22
+
+The identity round: every piece of information the app carries now reads
+ZBoard — including the package itself.
+
+### Changed
+
+- **Package / application id: `app.zenithboard` → `app.zboard`.** The Kotlin
+  package, Gradle namespaces, proguard keeps, launcher-icon component names,
+  DataStore file, CI artifacts and the emulator test script all moved with it.
+  Because the application id changes, this is a fresh install: reinstall the
+  new APK over the old app once (re-enable the keyboard and re-add language
+  packs, restoring the settings backup if you have one).
+- **In-app identity note** (Advanced): ZBoard is an independent open-source
+  keyboard, not made by or affiliated with Google — Gboard inspired the
+  settings structure, nothing more; the Z stands for Zenith.
+- **README**: a new "What is ZBoard?" section states the same plainly and
+  explains the name — Z for Zenith, continued from the project's earlier
+  ZenithBoard.
+- Release titles, repository description, dictionary header, the Giphy-key
+  hint and every remaining string now say ZBoard.
+
 ## [2.17.0] - 2026-12-22
 
 The last two rounds folded in: a real Bengali OCR engine and a glide decoder
@@ -37,7 +59,7 @@ imported as real, wired features.
 
 - **New name: ZBoard.** The launcher label, the IME name shown in the system
   keyboard list, the setup screens and every user-facing string now read
-  ZBoard (the package id stays `app.zenithboard` so installs update in place
+  ZBoard (the package id stays `app.zboard` so installs update in place
   and the IME keeps its identity).
 - **New launcher icon**: a Google-blue diagonal gradient with a bold white Z
   over three key dots — drawn from scratch as an adaptive icon (background,

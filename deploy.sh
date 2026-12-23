@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds, signs and publishes ZenithBoard release artifacts to GitHub Releases.
+# Builds, signs and publishes ZBoard release artifacts to GitHub Releases.
 #
 # Usage: ./deploy.sh <tag> [commit-ish]
 #   TAG defaults to the next patch over the newest v* tag.
@@ -13,7 +13,7 @@
 # The token is read from the environment only — never stored in a file or a URL.
 set -euo pipefail
 
-REPO="arunixo/ZenithBoard"
+REPO="arunixo/ZBoard"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
