@@ -79,7 +79,15 @@ PY
     # shellcheck disable=SC2086
     adb shell input tap $SETTINGS_TAP
     sleep 4
-    adb exec-out screencap -p > settings-screenshot.png
+    # exec-out screencap returned an empty stream once; pull from /sdcard with
+    # retries instead so the artifact always carries a real PNG.
+    for attempt in 1 2 3; do
+      if adb shell screencap -p /sdcard/zboard-settings.png &&
+        adb pull /sdcard/zboard-settings.png settings-screenshot.png; then
+        break
+      fi
+      sleep 2
+    done
     adb shell input keyevent KEYCODE_BACK || true
     sleep 1
   fi
